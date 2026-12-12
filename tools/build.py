@@ -156,6 +156,8 @@ def release_files(spec, version):
         ("diagnose.sh", (ROOT / "diagnose.sh").read_bytes(), exe),
         ("VERSION", (version + "\n").encode()),
         ("LICENSE", (ROOT / "LICENSE").read_bytes()),
+        ("LICENSE-MIT", (ROOT / "LICENSE-MIT").read_bytes()),
+        ("NOTICE", (ROOT / "NOTICE").read_bytes()),
         ("README.md", (ROOT / "README.md").read_bytes()),
     ]
     for name in ("Launcher.qml", "FavouriteStore.qml", "Strings.js", "Themes.js", "About.js", "icon.png"):

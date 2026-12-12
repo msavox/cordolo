@@ -91,8 +91,12 @@ Two tests fail in Homebar 0.20.3 as well and are not this fork's:
 ## Credits and licence
 
 Cordolo is built on Homebar by [rawin](https://github.com/rawinek/webos-homebar);
-the About page in the panel says so and keeps rawin's support link. MIT, as
-Homebar: see [LICENSE](LICENSE).
+the About page in the panel says so and keeps rawin's support link.
+
+Cordolo is under the GNU Affero General Public License, version 3: see
+[LICENSE](LICENSE). Homebar's own code is MIT, and its notice is kept in
+[LICENSE-MIT](LICENSE-MIT); what Cordolo changed and added is AGPL-3.0. The
+details are in [NOTICE](NOTICE).
 
 The fonts are under the SIL Open Font License, with their texts in
 [ui/fonts](ui/fonts): Inter, Michroma and Chakra Petch. Weather and place
