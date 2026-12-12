@@ -5,7 +5,7 @@
   A fork of <a href="https://github.com/rawinek/webos-homebar">Homebar</a> by rawin.
 </p>
 
-![Cordolo's Home row in the Volt theme: three apps, TV, four HDMI inputs and the shortcuts, with the weather in the top left corner](docs/screenshots/cordolo-home-weather-left.jpg)
+![Cordolo's Home row in the Volt theme over a film scene: the focus moves along the apps, the inputs and the shortcuts, and at each move the ring snaps on, the chevrons light up and a line shoots over the name](docs/screenshots/cordolo-home.gif)
 
 Cordolo is a home screen for rooted LG webOS TVs. Press HOME and a bar comes
 up at the bottom of the screen, over whatever is playing: your favourite apps,
@@ -42,8 +42,8 @@ way; its documentation, in [docs](docs/README.md), applies here.
 - **Weather on the left** (*Top bar*): the weather in its own box in the top
   left corner, with the place's name.
 
-The screenshots are drawn on a computer from the panel's own code, with
-placeholder app icons.
+The animation and the screenshots are drawn on a computer from the panel's own
+code, with placeholder app icons; the scene behind the bar is a drawing too.
 
 ## State of this fork
 
