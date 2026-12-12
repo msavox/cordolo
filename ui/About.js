@@ -4,7 +4,7 @@
 // shared/qr.js; after a change of the address, make it again with
 //   node -e "console.log(JSON.stringify(require('./shared/qr').encode('<address>')))"
 var support = "https://buymeacoffee.com/rawin";
-var repo = "https://github.com/rawinek/webos-homebar";
+var repo = "https://github.com/msavox/cordolo";
 var supportQr = [
     "11111110001011001111001111111",
     "10000010011001110010101000001",

@@ -2,8 +2,8 @@
 
 Every method shows the same panel, `ui/Launcher.qml`; they differ in how it
 gets on screen and talks to the TV. Which one a TV gets is in
-[Compatibility](compatibility.md#how-homebar-opens): the **Home panel**
-(inside LG's QML Home), **System HOME** (Homebar's QML host in LG Home's
+[Compatibility](compatibility.md#how-cordolo-opens): the **Home panel**
+(inside LG's QML Home), **System HOME** (Cordolo's QML host in LG Home's
 place) and the **overlay** (a separate app; additional overlay or HOME via
 mapper).
 
@@ -99,10 +99,10 @@ app:
 
 LG's Home on webOS 9 to 11 is a Flutter app, started by the app manager (SAM)
 as `com.webos.app.home`. A fresh install on webOS 10 or 11, or `--native-home`,
-stages Homebar's own QML app under that id: a manifest with the firmware's
+stages Cordolo's own QML app under that id: a manifest with the firmware's
 QML runner as its host and lifecycle v2, bind-mounted over LG Home's directory.
 SAM rereads the one app (block and release), stops LG's process, and from then
-on HOME, BACK out of an app and waking the TV all open Homebar directly, with
+on HOME, BACK out of an app and waking the TV all open Cordolo directly, with
 no Input Hook binding. The window is still an overlay, so a playing card stays
 underneath. LG's files stay under the mount, which ends with a reboot (the boot
 hook applies it again); the stand-in's and the Home identity's `visible` is
@@ -120,15 +120,15 @@ it leaves a Home that another launcher took meanwhile to that launcher (System
 HOME then gives way to the additional overlay). A journal that still cannot be
 undone is moved aside as `mode-switch-lock.failed-<time>` rather than blocking
 them. Each switch and rollback writes its steps to `mode-switch.log`, which
-survives a reboot; `diagnose.sh` shows both. `native-home.sh disable` copies Homebar's database
-back and restores the earlier Homebar binding; other key bindings stay.
+survives a reboot; `diagnose.sh` shows both. `native-home.sh disable` copies Cordolo's database
+back and restores the earlier Cordolo binding; other key bindings stay.
 
 On webOS 6 to 9 the same method is a trial (`--try-native-home`): the install
 checks that SAM reports a QML Home with a running host and gives LG's Home back
 otherwise, and writes a log for a report. webOS 6 has no block and release of
 a system app, so SAM cannot reread a mounted Home there; instead a script is
 bind-mounted over LG Home's program (`/usr/bin/com.webos.app.home`), which SAM
-starts with its launch data, and runs `qml-runner --main` on Homebar's host
+starts with its launch data, and runs `qml-runner --main` on Cordolo's host
 with that data. `qml-runner` calls SAM for the app under its own bus name, so
 the role of LG's program does not matter; LG's saved image of its Home (CRIU)
 is hidden so SAM starts the program. The window is the same overlay as on
@@ -139,7 +139,7 @@ webOS 10. See
 
 The overlay app and helper are installed as above, but nothing takes HOME: the
 `additional-overlay` and `keep-lg-home` markers leave LG Home, Luma or
-Glasshouse alone, and the helper never redirects back to an input. Homebar
+Glasshouse alone, and the helper never redirects back to an input. Cordolo
 opens from its app tile (`org.rawin.launcher`, always listed; the installer adds
 the tile if the TV did not) or from a button mapped in Input Hook or Magic
 Mapper to launch that app id.
@@ -251,12 +251,12 @@ code Input Hook logs for it, see
 
 ## Names
 
-Homebar was called rawin-launcher until 0.12.0, and kept that name on the TV:
+Cordolo was called rawin-launcher until 0.12.0, and kept that name on the TV:
 the release file `rawin-launcher.tar.gz`, the folders under
 `/var/lib/webosbrew/`, the boot hooks, the app id `org.rawin.launcher` and the
 LocalStorage database. So an update from any earlier version replaces the
 files in place and keeps favourites and settings, and the updaters already on
 TVs (which look for `rawin-launcher.tar.gz` at `rawinek/rawin-launcher`, now a
-redirect to `rawinek/webos-homebar`) keep finding new releases. The two
+redirect to `msavox/cordolo`) keep finding new releases. The two
 variants were called "webOS 4" and "webOS 10" until 0.12.1, after the TVs
 they were made on; the installer's `--try-webos10` still means `--overlay`.

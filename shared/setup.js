@@ -156,6 +156,23 @@ function start(base) {
   }
   function placeInfo(p) { return p ? {name: p.name, auto: !!p.auto} : null; }
 
+  // A place chosen on the phone's page or on the TV: {auto: true} forgets the
+  // saved one, anything else must be a valid place.
+  function savePlace(text, res) {
+    var p = null;
+    try { p = JSON.parse(text); } catch (e) {}
+    if (p && p.auto === true) {
+      try { fs.unlinkSync(placeFile); } catch (e) {}
+    } else if (p && validPlace(p)) {
+      // Here, not in the handler's try: this runs after the request was
+      // read, and an error nobody catches ends the whole process.
+      try { fs.writeFileSync(placeFile, JSON.stringify({name: p.name, lat: p.lat, lon: p.lon})); }
+      catch (e) { return send(res, 500, {ok: false, error: 'not saved'}); }
+    } else return send(res, 400, {ok: false, error: 'not a place'});
+    rev++;
+    currentPlace(function (now) { send(res, 200, {ok: true, place: placeInfo(now)}); });
+  }
+
   var server = http.createServer(function (req, res) {
     var url = urlModule.parse(req.url || '/', true), query = url.query || {};
     try {
@@ -178,20 +195,31 @@ function start(base) {
       if (url.pathname === '/place') {
         if (query.t !== token) return send(res, 403, {ok: false, error: 'expired'});
         if (req.method !== 'POST') return currentPlace(function (p) { send(res, 200, {ok: true, place: placeInfo(p)}); });
-        return readBody(req, function (text) {
-          var p = null;
-          try { p = JSON.parse(text); } catch (e) {}
-          if (p && p.auto === true) {
-            try { fs.unlinkSync(placeFile); } catch (e) {}
-          } else if (p && validPlace(p)) {
-            // Here, not in the handler's try: this runs after the request was
-            // read, and an error nobody catches ends the whole process.
-            try { fs.writeFileSync(placeFile, JSON.stringify({name: p.name, lat: p.lat, lon: p.lon})); }
-            catch (e) { return send(res, 500, {ok: false, error: 'not saved'}); }
-          } else return send(res, 400, {ok: false, error: 'not a place'});
-          rev++;
-          currentPlace(function (now) { send(res, 200, {ok: true, place: placeInfo(now)}); });
+        return readBody(req, function (text) { savePlace(text, res); });
+      }
+      // The same choice made on the TV itself (the panel's letter grid): a
+      // search by name, answered from Open-Meteo's geocoding, and the save,
+      // which only the panel may ask for (loopback, its header).
+      if (url.pathname === '/place-search' && isLocal(req) && guard.hostOk(req, PORT)) {
+        var q = String(query.q || '').replace(/^\s+|\s+$/g, '').slice(0, 60);
+        if (q.length < 2) return send(res, 200, {ok: true, results: []});
+        var lang = /^[a-z]{2}$/.test(String(query.lang || '')) ? String(query.lang) : 'en';
+        return getJSON('http://geocoding-api.open-meteo.com/v1/search?count=6&format=json&language=' + lang + '&name=' + encodeURIComponent(q), function (err, data) {
+          if (err) return send(res, 200, {ok: false, error: 'no answer'});
+          var out = [], list = (data && data.results) || [];
+          for (var i = 0; i < list.length; i++) {
+            var r = list[i];
+            if (!r || typeof r.name !== 'string' || typeof r.latitude !== 'number' || typeof r.longitude !== 'number') continue;
+            var detail = [];
+            if (typeof r.admin1 === 'string' && r.admin1) detail.push(r.admin1);
+            if (typeof r.country === 'string' && r.country) detail.push(r.country);
+            out.push({name: r.name.slice(0, 80), detail: detail.join(', ').slice(0, 80), lat: r.latitude, lon: r.longitude});
+          }
+          send(res, 200, {ok: true, results: out});
         });
+      }
+      if (url.pathname === '/place-local' && req.method === 'POST' && isLocal(req) && guard.hostOk(req, PORT) && guard.marked(req)) {
+        return readBody(req, function (text) { savePlace(text, res); });
       }
       send(res, 404, {ok: false, error: 'not found'});
     } catch (e) {

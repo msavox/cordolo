@@ -65,7 +65,7 @@ For the overlay, `tools/build.py` turns `ui/Launcher.qml` into the app's
 `webos10/panel-bridge.qml` (HTTP to the helper). The top-level `install.sh`
 picks the variant by what the TV has (`probe.sh`, which the installers also
 put next to `diagnose.sh` on the TV), see
-[Compatibility](compatibility.md#how-homebar-opens).
+[Compatibility](compatibility.md#how-cordolo-opens).
 
 ## Checking the layout
 

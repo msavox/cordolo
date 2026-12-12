@@ -79,14 +79,14 @@ test TVs:
   arrow animation, pointer use, app switching and a cold boot before calling it
   faster.
 - **Switching is a journalled change** (`mode-switch.sh`): a failure or a power
-  loss rolls back, Homebar's databases are copied between the two hosts, and the
+  loss rolls back, Cordolo's databases are copied between the two hosts, and the
   card that was in front is brought back, because the Home host first opens as a
   card of its own and LG would otherwise fall back to Live TV.
 - **The app manager keeps what it read about Home.** A Home identity with a
   launch point of its own (`visible: true`) cannot be blocked and reread, so the
   staged manifest keeps `visible: false`; a restart of the TV clears a wrong
   state.
-- **Magic Mapper and Input Hook:** recognised Homebar rules are backed up and
+- **Magic Mapper and Input Hook:** recognised Cordolo rules are backed up and
   removed when switching to System HOME and restored for the additional
   overlay only where you did not change them since; other actions stay.
 

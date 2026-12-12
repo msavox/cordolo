@@ -117,7 +117,7 @@ FocusScope {
         return "";
     }
     onRemovalKeyChanged: pendingRemoval = ""
-    onSelectedChanged: { pendingRemoval = ""; if (!focusingInput) inputFocusPending = false; noteMenuKey(); }
+    onSelectedChanged: { pendingRemoval = ""; if (!focusingInput) inputFocusPending = false; noteMenuKey(); cutKick(); }
     // Rows of the settings menu come and go (groupsFor: with some settings,
     // with the launch method's state): the menu keeps the focus on the same
     // setting, wherever it is now, instead of on whatever moved into its place.
@@ -247,6 +247,8 @@ FocusScope {
     }
     readonly property var statsText: statsParts()
     readonly property bool weatherShown: settings.weather && weather.ok === true
+    readonly property bool weatherLeft: settings.weatherLeft === true
+    readonly property bool weatherInBar: weatherShown && !weatherLeft
     // Older cached answers have no apparent value; show the standard reading
     // until the next refresh rather than leaving the chip blank.
     readonly property int weatherTemp: settings.temperature === "apparent" && typeof weather.apparent === "number" ? weather.apparent : (typeof weather.temp === "number" ? weather.temp : 0)
@@ -387,6 +389,9 @@ FocusScope {
     // app icons in greys and the colour keys in the hints as white badges;
     // its variants bring back the keys, the icons and the glow (Themes.js).
     readonly property bool mono: theme.mono === true
+    // Themes with cut corners (shape "cut"): tiles, pills and shortcuts are
+    // CutBox shapes instead of rounded rectangles.
+    readonly property bool cut: theme.shape === "cut"
     readonly property bool greyIcons: mono && theme.colourApps !== true
     readonly property bool whiteKeys: mono && theme.colourKeys !== true
     // The setting "Shade behind Homebar" off leaves the picture as it is, in
@@ -416,6 +421,48 @@ FocusScope {
     function pt(v) { return Math.round(v * u * textZoom); }
     // Animation lengths, or none with the setting "motion" off.
     function dur(ms) { return settings.motion === false ? 0 : ms; }
+    // Cut themes: one short pulse (0 to 1) each time the focus moves or the page
+    // changes. The tag above the name (its line and chevrons) and the focus
+    // ring's snap are drawn from it; with Animations off it is always 1.
+    // The big name's face in a cut theme (cutTitle): "michroma" (wide and
+    // squared, smaller), "chakra" (bold, angular) or "inter" (the panel's own).
+    readonly property string cutTitle: settings.cutTitle
+    readonly property string titleFont: !cut ? fontName : cutTitle === "michroma" && michroma.status === FontLoader.Ready ? michroma.name
+        : cutTitle === "chakra" && chakra.status === FontLoader.Ready ? chakra.name : fontName
+    readonly property int titleSize: !cut ? 60 : cutTitle === "michroma" ? 38 : cutTitle === "chakra" ? 50 : 52
+    property real cutPulse: 1
+    // Cut themes: short lines that run round the screen's edge while the panel
+    // is open, one lap in edgeLap ms. edgePhase is the lap's fraction (0 to 1);
+    // with Animations off the lines stand still.
+    property real edgePhase: 0
+    readonly property int edgeLap: 14000
+    readonly property int edgeDashes: 3
+    readonly property int edgeInset: px(8)
+    readonly property int edgeLength: px(150)
+    NumberAnimation on edgePhase { from: 0; to: 1; duration: shell.edgeLap; loops: Animation.Infinite; running: shell.cut && shell.foreground && shell.settings.motion !== false }
+    // The part of dash d that lies on side k (0 top, going right; 1 right, going
+    // down; 2 bottom, going left; 3 left, going up), as [x, y, width, height];
+    // a dash turning a corner lies on two sides at once.
+    function edgeSeg(d, k) {
+        var th = Math.max(2, px(3)), w = width - 2*edgeInset, h = height - 2*edgeInset, lap = 2*(w + h);
+        if (w <= 0 || h <= 0) return [0, 0, 0, 0];
+        var from = [0, w, w + h, 2*w + h][k], len = k % 2 === 0 ? w : h;
+        var head = ((edgePhase + d/edgeDashes) % 1)*lap, a = 0, b = 0;
+        // The dash is [head - edgeLength, head] on the lap; also one lap earlier, for a dash across the start.
+        for (var turn = 0; turn < 2 && b <= a; turn++) {
+            a = Math.max(0, head - edgeLength - from + turn*lap); b = Math.min(len, head - from + turn*lap);
+        }
+        if (b <= a) return [0, 0, 0, 0];
+        a = Math.round(a); b = Math.round(b);
+        return k === 0 ? [edgeInset + a, edgeInset, b - a, th] : k === 1 ? [width - edgeInset - th, edgeInset + a, th, b - a]
+             : k === 2 ? [width - edgeInset - b, height - edgeInset - th, b - a, th] : [edgeInset, height - edgeInset - b, th, b - a];
+    }
+    function cutEase(t) { var u = 1 - Math.max(0, Math.min(1, t)); return 1 - u*u*u; }
+    NumberAnimation { id: cutPulseRun; target: shell; property: "cutPulse"; from: 0; to: 1; duration: shell.dur(520) }
+    function cutKick() { if (cut && dur(1) > 0 && foreground) cutPulseRun.restart(); else { cutPulseRun.stop(); cutPulse = 1; } }
+    // Places on the page now, for the tag's count.
+    readonly property int placesCount: page === "home" ? favSlots + sourceCount + homeActions.length : page === "apps" ? apps.length : page === "inputs" ? allSources.length : tools.length
+    function two(n) { return n < 10 ? "0" + n : String(n); }
     readonly property int margin: px(96)
     readonly property int tile: px(120)
     readonly property int gap: px(24)
@@ -605,6 +652,9 @@ FocusScope {
     FontLoader { id: inter; source: "file:///var/lib/webosbrew/rawin-launcher/current/fonts/Inter-Regular.ttf" }
     FontLoader { id: interBold; source: "file:///var/lib/webosbrew/rawin-launcher/current/fonts/Inter-Bold.ttf" }
     FontLoader { id: medium; source: "file:///usr/share/fonts/MuseoSans-Medium.ttf" }
+    // Cut themes: the name above the row in a squared, technical face.
+    FontLoader { id: michroma; source: "file:///var/lib/webosbrew/rawin-launcher/current/fonts/Michroma-Regular.ttf" }
+    FontLoader { id: chakra; source: "file:///var/lib/webosbrew/rawin-launcher/current/fonts/ChakraPetch-Bold.ttf" }
 
     function t(key) { return Strings.get(lang, key); }
     // Whether two lists hold the same things: the app and input lists are read
@@ -721,13 +771,13 @@ FocusScope {
         var weather = s.weather !== false;
         var groups = [
             {title: "grp_about", keys: ["about"]},
-            {title: "grp_look", keys: ["lang", "theme", "shade", "size", "favSize", "levelRow", "motion"]},
+            {title: "grp_look", keys: ["lang", "theme"].concat(cut ? ["cutTitle"] : [], ["shade", "size", "favSize", "levelRow", "motion"])},
             // Live TV is switched with the inputs, so the row stays one list.
             {title: "grp_home", keys: ["rowOrder", "sources", "homeShortcuts"].concat(s.homeCloseApps === true && memory ? ["closeAppsMode"] : [])},
             {title: "grp_inputs", keys: ["inputText"].concat(s.title !== false ? ["inputHeading"] : []).concat(["inputOverflow"])},
             {title: "grp_screen", keys: ["title", "hints", "timeout"]},
             {title: "grp_apps", keys: ["sort", "showHidden"]},
-            {title: "grp_bar", keys: ["topBar", "hours"].concat(weather ? ["place", "units", "temperature"] : [])},
+            {title: "grp_bar", keys: ["topBar", "hours"].concat(weather ? ["place", "units", "temperature", "weatherLeft"] : [])},
             {title: "grp_remote", keys: (exitTarget ? ["exitTo"] : []).concat(modes && button ? ["button"] : [])},
             {title: "grp_backup", keys: ["backup", "restore"]},
             {title: "grp_updates", keys: ["update", "beta"]},
@@ -758,7 +808,7 @@ FocusScope {
                      restore: "set_restore", update: "set_update", beta: "set_beta",
                      place: "set_place", units: "set_units", temperature: "set_temperature", about: "set_about", hints: "set_hints",
                      mode: "set_mode", timeout: "set_timeout", restart: "set_restart_homebar",
-                     sources: "set_sources", inputText: "set_input_text", inputHeading: "set_input_heading", inputOverflow: "set_input_overflow", homeShortcuts: "set_home_shortcuts", rowOrder: "set_row_order", favSize: "set_fav_size", levelRow: "set_level_row",
+                     sources: "set_sources", inputText: "set_input_text", inputHeading: "set_input_heading", inputOverflow: "set_input_overflow", homeShortcuts: "set_home_shortcuts", rowOrder: "set_row_order", favSize: "set_fav_size", levelRow: "set_level_row", cutTitle: "set_cut_title", weatherLeft: "set_weather_left",
                      closeAppsMode: "set_close_apps_mode", button: "set_button",
                      topBar: "set_topbar"};
         var item = {key: key, title: t(names[key]), action: "setting", value: ""};
@@ -831,6 +881,9 @@ FocusScope {
                     {id: "cec", title: t("val_heading_cec")}];
         } else if (key === "inputOverflow") {
             list = [{id: "ellipsis", title: t("val_input_ellipsis")}, {id: "scroll", title: t("val_input_scroll")}];
+        } else if (key === "cutTitle") {
+            // Faces' own names: not translated.
+            list = [{id: "michroma", title: "Michroma"}, {id: "chakra", title: "Chakra Petch"}, {id: "inter", title: "Inter"}];
         } else if (key === "favSize") {
             list = [{id: "large", title: t("val_fav_size_large")}, {id: "medium", title: t("val_fav_size_medium")}, {id: "small", title: t("val_fav_size_small")}];
         } else if (key === "rowOrder") {
@@ -850,7 +903,7 @@ FocusScope {
             list = [{id: "24", title: t("val_hours_24")}, {id: "12", title: t("val_hours_12")}];
         } else if (key === "title") {
             list = [{id: true, title: t("val_name_show")}, {id: false, title: t("val_name_hide")}];
-        } else if (key === "motion" || key === "shade" || key === "beta" || key === "levelRow") {
+        } else if (key === "motion" || key === "shade" || key === "beta" || key === "levelRow" || key === "weatherLeft") {
             list = [{id: true, title: t("val_on")}, {id: false, title: t("val_off")}];
         }
         return list;
@@ -969,7 +1022,8 @@ FocusScope {
         s = s && typeof s === "object" ? s : {};
         return {
             lang: s.lang === "system" || Strings.languages.indexOf(s.lang) >= 0 ? s.lang : "system",
-            theme: Themes.ids.indexOf(s.theme) >= 0 ? s.theme : "default",
+            // No theme saved: this fork's own look, cut corners in yellow on black.
+            theme: Themes.ids.indexOf(s.theme) >= 0 ? s.theme : "cut_volt",
             size: ["normal", "large", "larger"].indexOf(s.size) >= 0 ? s.size : "normal",
             motion: s.motion !== false,
             // The shade and the glow behind the row; no key keeps them.
@@ -991,6 +1045,8 @@ FocusScope {
             favSize: ["large", "medium", "small"].indexOf(s.favSize) >= 0 ? s.favSize : "large",
             // Off unless chosen: the row as it was before the setting.
             levelRow: s.levelRow === true,
+            cutTitle: ["michroma", "chakra", "inter"].indexOf(s.cutTitle) >= 0 ? s.cutTitle : "michroma",
+            weatherLeft: s.weatherLeft === true,
             inputIcons: DeviceIcons.assignments(s.inputIcons),
             tvIcon: DeviceIcons.tvIcon(s.tvIcon).id,
             homeCloseApps: s.homeCloseApps === true,
@@ -1651,7 +1707,7 @@ FocusScope {
             if (pane === 1 && valueKey === "mode") { chooseMode(); return; }
             if (pane === 1) pane = 0; else enterValues(); return; }
         if (item.action === "update") { updateAction(); return; }
-        if (item.action === "place") { loadSetupInfo(); return; }
+        if (item.action === "place") { loadSetupInfo(); placeOpen(); return; }
         if (item.action === "about") return;
         if (item.action === "restart") { restartHomebar(); return; }
         if (item.action === "button") { openButton(); return; }
@@ -1835,6 +1891,14 @@ FocusScope {
             if (!event.isAutoRepeat && editIndex < 0 && Date.now() - foregroundSince > 600) closeHome("home");
             return;
         }
+        // The place picker takes every key while it is up; BACK closes it.
+        if (placePicker) {
+            event.accepted = true;
+            // The release belongs to the picker too (as with the popups below).
+            modeKeyHeld = event.key;
+            if (!(event.isAutoRepeat && isOk(event.key))) placeKey(event.key);
+            return;
+        }
         // The mode popups take every key while they are up; BACK answers No.
         if (modeConfirm !== "" || modeDoneAt > 0) {
             event.accepted = true;
@@ -1946,6 +2010,7 @@ FocusScope {
     }
     onPageChanged: {
         pendingRemoval = "";
+        cutKick();
         if (page === "settings") { menuLoaded = true; inactivityTimer.stop(); } else noteActivity();
         noteMenuKey();
     }
@@ -2003,6 +2068,91 @@ FocusScope {
         };
         xhr.open("GET", "http://127.0.0.1:8898" + pathname);
         xhr.send();
+    }
+    // A change asked of the setup server: with the header its guard wants.
+    function setupPost(pathname, body, done) {
+        var xhr = new XMLHttpRequest();
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE) return;
+            var r = null;
+            if (xhr.status === 200) { try { r = JSON.parse(xhr.responseText); } catch (e) {} }
+            done(r);
+        };
+        xhr.open("POST", "http://127.0.0.1:8898" + pathname);
+        xhr.setRequestHeader("Content-Type", "application/json");
+        xhr.setRequestHeader("X-Homebar", "1");
+        xhr.send(JSON.stringify(body));
+    }
+    // The weather place chosen on the TV, without a phone: a grid of letters
+    // (arrows and OK, or the pointer), a search by name and the places found.
+    // The focus is on a key (placeKeyIndex) or, once there are answers, on one
+    // of them (placeResultIndex >= 0). It takes every key while it is up.
+    property bool placePicker: false
+    property string placeQuery: ""
+    property int placeKeyIndex: 0
+    property var placeResults: []
+    property int placeResultIndex: -1
+    property string placeNote: ""
+    readonly property var placeKeys: ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T",
+                                      "U","V","W","X","Y","Z","'","-","space","back","search","auto","close"]
+    function placeOpen() { placeQuery = ""; placeResults = []; placeResultIndex = -1; placeKeyIndex = 0; placeNote = ""; placePicker = true; }
+    function placeClose() { placePicker = false; }
+    function placePress(i) {
+        var k = placeKeys[i];
+        placeKeyIndex = i; placeResultIndex = -1;
+        if (k === "close") { placeClose(); return; }
+        if (k === "auto") { placeSave({auto: true}); return; }
+        if (k === "search") { placeSearch(); return; }
+        if (k === "back") placeQuery = placeQuery.slice(0, -1);
+        else if (placeQuery.length < 40) placeQuery += k === "space" ? " " : k;
+        placeNote = "";
+    }
+    function placeSearch() {
+        var q = placeQuery.replace(/^\s+|\s+$/g, "");
+        if (q.length < 2) return;
+        placeNote = "searching"; placeResults = []; placeResultIndex = -1;
+        setupGet("/place-search?lang=" + String(lang).slice(0, 2) + "&q=" + encodeURIComponent(q), function(r) {
+            if (!placePicker) return;
+            if (!r || !r.ok) { placeNote = "failed"; return; }
+            placeResults = r.results || [];
+            placeNote = placeResults.length ? "" : "none";
+            placeResultIndex = placeResults.length ? 0 : -1;
+        });
+    }
+    function placeChoose(i) {
+        var r = placeResults[i];
+        if (r) placeSave({name: r.name, lat: r.lat, lon: r.lon});
+    }
+    function placeSave(p) {
+        setupPost("/place-local", p, function(r) {
+            if (r && r.ok) { placeClose(); loadSetupInfo(); loadWeather(); } else placeNote = "failed";
+        });
+    }
+    function placeKey(key) {
+        if (isBack(key)) { if (placeResultIndex >= 0) placeResultIndex = -1; else placeClose(); return; }
+        if (placeResultIndex >= 0) {
+            if (key === Qt.Key_Up) placeResultIndex = placeResultIndex - 1;
+            else if (key === Qt.Key_Down) placeResultIndex = Math.min(placeResults.length-1, placeResultIndex+1);
+            else if (isOk(key)) placeChoose(placeResultIndex);
+            return;
+        }
+        if (isOk(key)) { placePress(placeKeyIndex); return; }
+        var i = placeKeyIndex;
+        if (i < 30) {
+            var row = Math.floor(i/10), col = i%10;
+            if (key === Qt.Key_Left) col = (col+9)%10;
+            else if (key === Qt.Key_Right) col = (col+1)%10;
+            else if (key === Qt.Key_Up) row = Math.max(0, row-1);
+            else if (key === Qt.Key_Down) { if (row === 2) { placeKeyIndex = 30 + Math.min(2, Math.floor(col/3.4)); return; } row++; }
+            placeKeyIndex = row*10 + col;
+        } else {
+            var a = i - 30;
+            if (key === Qt.Key_Left) a = Math.max(0, a-1);
+            else if (key === Qt.Key_Right) a = Math.min(2, a+1);
+            else if (key === Qt.Key_Up) { placeKeyIndex = 20 + [1, 4, 8][a]; return; }
+            else if (key === Qt.Key_Down && placeResults.length) { placeResultIndex = 0; return; }
+            placeKeyIndex = 30 + a;
+        }
     }
     // A failed answer keeps the last weather: the chip shows it until a new one comes.
     function loadWeather() {
@@ -2528,10 +2678,11 @@ FocusScope {
         Rectangle {
             id: status
             readonly property bool showApp: shell.settings.nowApp && nowTitle !== ""
-            visible: showApp || shell.weatherShown || shell.settings.clock || shell.statsText.length > 0
+            visible: showApp || shell.weatherInBar || shell.settings.clock || shell.statsText.length > 0
             anchors.right: parent.right; anchors.rightMargin: shell.margin; y: shell.px(32)
-            width: statusRow.width + shell.px(48); height: Math.max(shell.px(56), statusRow.height + shell.px(22)); radius: shell.px(18)
-            color: shell.surface; border.width: 1; border.color: shell.theme.surfaceEdge
+            width: Math.round(statusRow.width + shell.px(48)); height: Math.max(shell.px(56), statusRow.height + shell.px(22)); radius: shell.px(18)
+            color: shell.cut ? "transparent" : shell.surface; border.width: shell.cut ? 0 : 1; border.color: shell.theme.surfaceEdge
+            CutBox { visible: shell.cut; anchors.fill: parent; color: shell.surface }
             Row {
                 id: statusRow
                 anchors.centerIn: parent; spacing: shell.px(18)
@@ -2543,7 +2694,7 @@ FocusScope {
                         Text { text: modelData; font.family: shell.fontName; font.pixelSize: shell.pt(17); color: shell.theme.hint; anchors.verticalCenter: parent.verticalCenter }
                     }
                 }
-                Rectangle { visible: shell.statsText.length > 0 && (status.showApp || shell.weatherShown || shell.settings.clock); width: 1; height: shell.pt(20); color: shell.theme.divider; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle { visible: shell.statsText.length > 0 && (status.showApp || shell.weatherInBar || shell.settings.clock); width: 1; height: shell.pt(20); color: shell.theme.divider; anchors.verticalCenter: parent.verticalCenter }
                 Row {
                     visible: status.showApp; spacing: shell.px(10); anchors.verticalCenter: parent.verticalCenter
                     Rectangle { width: shell.px(7); height: width; radius: width/2; color: shell.theme.focus; anchors.verticalCenter: parent.verticalCenter }
@@ -2557,9 +2708,9 @@ FocusScope {
                         width: Math.min(Math.ceil(nowTwin.implicitWidth) + 1, shell.px(480)); elide: Text.ElideRight
                     }
                 }
-                Rectangle { visible: status.showApp && (shell.weatherShown || shell.settings.clock); width: 1; height: shell.pt(20); color: shell.theme.divider; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle { visible: status.showApp && (shell.weatherInBar || shell.settings.clock); width: 1; height: shell.pt(20); color: shell.theme.divider; anchors.verticalCenter: parent.verticalCenter }
                 Row {
-                    visible: shell.weatherShown; spacing: shell.px(8); anchors.verticalCenter: parent.verticalCenter
+                    visible: shell.weatherInBar; spacing: shell.px(8); anchors.verticalCenter: parent.verticalCenter
                     Canvas {
                         property int box: shell.pt(30)
                         property string kind: shell.weatherKind(shell.weather)
@@ -2577,11 +2728,60 @@ FocusScope {
                     }
                     Text { text: shell.weatherTemp + "°"; font.family: shell.fontName; font.pixelSize: shell.pt(21); color: shell.theme.text; anchors.verticalCenter: parent.verticalCenter }
                 }
-                Rectangle { visible: shell.weatherShown && shell.settings.clock; width: 1; height: shell.pt(20); color: shell.theme.divider; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle { visible: shell.weatherInBar && shell.settings.clock; width: 1; height: shell.pt(20); color: shell.theme.divider; anchors.verticalCenter: parent.verticalCenter }
                 Text { visible: shell.settings.clock; text: clock; font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(26); font.letterSpacing: -0.4*shell.u; color: shell.theme.heading; anchors.verticalCenter: parent.verticalCenter }
             }
         }
 
+        // The weather on its own chip in the top left corner (setting
+        // weatherLeft), with the place's name; otherwise it is in the status chip.
+        Rectangle {
+            id: weatherChip
+            objectName: "weatherChip"
+            visible: shell.weatherShown && shell.weatherLeft && shell.page !== "settings"
+            x: shell.margin; y: shell.px(32)
+            width: Math.round(weatherRow.width + shell.px(48)); height: Math.max(shell.px(56), weatherRow.height + shell.px(22)); radius: shell.px(18)
+            color: shell.cut ? "transparent" : shell.surface; border.width: shell.cut ? 0 : 1; border.color: shell.theme.surfaceEdge
+            CutBox { visible: shell.cut; anchors.fill: parent; color: shell.surface }
+            Row {
+                id: weatherRow
+                anchors.centerIn: parent; spacing: shell.px(12)
+                Canvas {
+                    property int box: shell.pt(30)
+                    property string kind: shell.weatherKind(shell.weather)
+                    property string stroke: shell.theme.text
+                    width: box; height: box; anchors.verticalCenter: parent.verticalCenter
+                    onKindChanged: requestPaint()
+                    onStrokeChanged: requestPaint()
+                    onBoxChanged: requestPaint()
+                    onVisibleChanged: if (visible) requestPaint()
+                    onPaint: {
+                        var c=getContext("2d"); c.reset(); c.scale(box/40, box/40);
+                        c.strokeStyle = stroke; c.lineWidth = Math.max(1.5, 2.2*shell.u)*40/box; c.lineCap="round"; c.lineJoin="round";
+                        shell.drawWeather(c, kind);
+                    }
+                }
+                Text { text: shell.weatherTemp + "°"; font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(26); color: shell.theme.heading; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle { visible: weatherPlaceName.visible; width: 1; height: shell.pt(20); color: shell.theme.divider; anchors.verticalCenter: parent.verticalCenter }
+                Text {
+                    id: weatherPlaceName
+                    visible: text !== ""; text: shell.weather && shell.weather.place ? String(shell.weather.place) : ""
+                    width: Math.min(implicitWidth, shell.px(360)); elide: Text.ElideRight
+                    font.family: shell.fontName; font.pixelSize: shell.pt(21); color: shell.theme.text; anchors.verticalCenter: parent.verticalCenter
+                }
+            }
+        }
+
+        // Cut themes: the lines running round the screen's edge.
+        Repeater {
+            model: shell.cut ? shell.edgeDashes*4 : 0
+            Rectangle {
+                objectName: "edgeDash" + index
+                readonly property var seg: shell.edgeSeg(Math.floor(index/4), index % 4)
+                x: seg[0]; y: seg[1]; width: seg[2]; height: seg[3]; visible: seg[2] > 0 && seg[3] > 0
+                color: shell.theme.ring; opacity: 0.7
+            }
+        }
         // Hero: the focused name and one line of context under it.
         Item {
             id: heroGroup
@@ -2589,11 +2789,40 @@ FocusScope {
             x: shell.margin; y: shell.heroBaseline - shell.px(160)
             width: shell.width - 2*shell.margin; height: shell.px(220)
             Item { id: heroBase; y: shell.px(160); width: 1; height: 1 }
+            // Cut themes: a tag above the name, as on a race menu: the place's
+            // number and the count, chevrons that light up in turn and a line
+            // that shoots out, once each time the focus moves.
+            Row {
+                objectName: "cutTag"
+                visible: shell.cut && shell.showTitle && shell.placesCount > 0
+                y: shell.px(160) - shell.pt(shell.titleSize) - shell.px(shell.cutTitle === "michroma" ? 34 : 30); spacing: shell.px(14)
+                Text {
+                    text: shell.two(Math.min(shell.selected + 1, shell.placesCount)) + " / " + shell.two(shell.placesCount)
+                    font.family: shell.titleFont; font.bold: shell.cutTitle !== "michroma"; font.pixelSize: shell.pt(shell.cutTitle === "michroma" ? 13 : 17); font.letterSpacing: 2.5*shell.u; color: shell.theme.ring
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Row {
+                    spacing: shell.px(5); anchors.verticalCenter: parent.verticalCenter
+                    Repeater {
+                        model: 4
+                        Rectangle {
+                            width: shell.px(8); height: shell.px(16); color: shell.theme.ring; antialiasing: true
+                            opacity: 0.3 + 0.7*Math.max(0, 1 - Math.abs(shell.cutPulse*6 - (index + 1)))
+                            // Leaning to the right, like a forward slash.
+                            transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.5, 0, shell.px(8), 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+                        }
+                    }
+                }
+                Rectangle {
+                    width: Math.round(shell.px(280)*shell.cutEase(shell.cutPulse/0.6)); height: Math.max(2, shell.px(3)); color: shell.theme.ring
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+            }
             Text {
                 width: parent.width; anchors.baseline: heroBase.top
                 visible: shell.showTitle
-                text: shell.hero.title; elide: Text.ElideRight
-                font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(60); font.letterSpacing: -1.8*shell.u; color: shell.theme.heading; style: Text.Raised; styleColor: shell.theme.headingShadow
+                text: shell.cut ? shell.hero.title.toUpperCase() : shell.hero.title; elide: Text.ElideRight
+                font.family: shell.titleFont; font.bold: !shell.cut || shell.cutTitle !== "michroma"; font.pixelSize: shell.pt(shell.titleSize); font.letterSpacing: (shell.cut ? (shell.cutTitle === "michroma" ? 1 : 3) : -1.8)*shell.u; color: shell.theme.heading; style: Text.Raised; styleColor: shell.theme.headingShadow
             }
             Text {
                 y: shell.px(174); width: parent.width; elide: Text.ElideRight
@@ -2626,11 +2855,19 @@ FocusScope {
                                 }
                                 Rectangle {
                                     readonly property string colour: modelData.colour
-                                    width: keyLabel.implicitWidth+shell.px(14); height: shell.pt(24); radius: shell.px(7)
-                                    color: colour === "red" ? shell.keyRed : colour === "yellow" ? shell.keyYellow : "transparent"
-                                    border.width: colour ? 0 : Math.max(1, 1.5*shell.u); border.color: shell.theme.keyEdge
+                                    readonly property color fill: colour === "red" ? shell.keyRed : colour === "yellow" ? shell.keyYellow : "transparent"
+                                    width: keyLabel.implicitWidth+shell.px(shell.cut ? 20 : 14); height: shell.pt(24); radius: shell.px(7)
+                                    color: shell.cut ? "transparent" : fill
+                                    border.width: colour || shell.cut ? 0 : Math.max(1, 1.5*shell.u); border.color: shell.theme.keyEdge
+                                    // Cut themes: a small cut box, outlined for a plain key, filled for a colour key.
+                                    CutBox {
+                                        visible: shell.cut; anchors.fill: parent; cut: Math.round(parent.height*0.3)
+                                        color: parent.colour ? parent.fill : shell.theme.gap
+                                        edge: parent.colour ? 0 : Math.max(1, Math.round(1.5*shell.u)); edgeColor: shell.theme.keyEdge
+                                    }
                                     Text {
-                                        id: keyLabel; anchors.centerIn: parent; text: modelData.label
+                                        id: keyLabel; anchors.centerIn: parent; text: shell.cut ? String(modelData.label).toUpperCase() : modelData.label
+                                        font.letterSpacing: shell.cut ? 1.2*shell.u : 0
                                         font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(12)
                                         color: parent.colour === "red" ? (shell.whiteKeys ? "#000000" : "#ffffff") : parent.colour === "yellow" ? (shell.whiteKeys ? "#000000" : "#1d1a12") : shell.theme.keyLabel
                                     }
@@ -2638,7 +2875,10 @@ FocusScope {
                             }
                         }
                     }
-                    Text { text: modelData.text; font.family: shell.fontName; font.pixelSize: shell.pt(15); color: shell.theme.hint; anchors.verticalCenter: parent.verticalCenter }
+                    Text {
+                        text: shell.cut ? String(modelData.text).toUpperCase() : modelData.text; font.family: shell.fontName
+                        font.pixelSize: shell.pt(shell.cut ? 13 : 15); font.letterSpacing: shell.cut ? 1.8*shell.u : 0; color: shell.theme.hint; anchors.verticalCenter: parent.verticalCenter
+                    }
                 }
             }
         }
@@ -2664,9 +2904,12 @@ FocusScope {
                 Behavior on lift { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
                 transform: Translate { y: cell.lift }
                 Behavior on scale { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
-                Rectangle { visible: cell.chosen; anchors.centerIn: parent; width: cell.size+shell.px(14); height: width; radius: cell.corner+shell.px(7); color: cell.editing ? shell.warning : shell.theme.ring }
-                Rectangle { visible: cell.chosen; anchors.centerIn: parent; width: cell.size+shell.px(8); height: width; radius: cell.corner+shell.px(4); color: shell.theme.gap }
-                Rectangle { anchors.fill: parent; radius: cell.corner; color: shell.theme.tile }
+                Rectangle { visible: cell.chosen && !shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(14); height: width; radius: cell.corner+shell.px(7); color: cell.editing ? shell.warning : shell.theme.ring }
+                Rectangle { visible: cell.chosen && !shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(8); height: width; radius: cell.corner+shell.px(4); color: shell.theme.gap }
+                CutBox { visible: cell.chosen && shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(16); height: width; color: cell.editing ? shell.warning : shell.theme.ring; scale: 1 + 0.16*(1 - shell.cutEase(shell.cutPulse/0.45)); opacity: shell.cutEase(shell.cutPulse/0.3) }
+                CutBox { visible: cell.chosen && shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(8); height: width; color: shell.theme.gap }
+                Rectangle { visible: !shell.cut; anchors.fill: parent; radius: cell.corner; color: shell.theme.tile }
+                CutBox { visible: shell.cut; anchors.fill: parent; color: shell.theme.tile }
                 Text {
                     visible: icon.status !== Image.Ready
                     anchors.centerIn: parent; text: cell.entry && cell.entry.title ? cell.entry.title.charAt(0) : ""
@@ -2680,13 +2923,14 @@ FocusScope {
                     sourceSize.width: 2*cell.size; sourceSize.height: 2*cell.size
                 }
                 Rectangle { id: corners; anchors.fill: parent; radius: cell.corner; visible: false }
+                CutBox { id: cutCorners; anchors.fill: parent; visible: false; color: "#ffffff" }
                 // AMOLED: the icon in greys, one pass over the tile only, and
                 // only while such a theme is on.
                 Loader {
                     id: grey; anchors.fill: parent; visible: false; active: shell.greyIcons
                     sourceComponent: Desaturate { source: icon; desaturation: 1 }
                 }
-                OpacityMask { anchors.fill: parent; source: shell.greyIcons && grey.item ? grey.item : icon; maskSource: corners; visible: icon.status === Image.Ready }
+                OpacityMask { anchors.fill: parent; source: shell.greyIcons && grey.item ? grey.item : icon; maskSource: shell.cut ? cutCorners : corners; visible: icon.status === Image.Ready }
                 // Edit handles sit on the tile edges, inside the gap to the neighbours.
                 // Beside a large tile; above a small one (inputs first), where
                 // they would cover most of the icon, as with a shortcut.
@@ -2751,13 +2995,21 @@ FocusScope {
                 Behavior on lift { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
                 transform: Translate { y: glyphCell.lift }
                 Behavior on scale { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
-                Rectangle { visible: glyphCell.chosen; anchors.centerIn: parent; width: glyphCell.size+shell.px(14); height: width; radius: glyphCell.corner+shell.px(7); color: glyphCell.editing ? shell.warning : shell.theme.ring }
-                Rectangle { visible: glyphCell.chosen; anchors.centerIn: parent; width: glyphCell.size+shell.px(8); height: width; radius: glyphCell.corner+shell.px(4); color: shell.theme.gap }
+                Rectangle { visible: glyphCell.chosen && !shell.cut; anchors.centerIn: parent; width: glyphCell.size+shell.px(14); height: width; radius: glyphCell.corner+shell.px(7); color: glyphCell.editing ? shell.warning : shell.theme.ring }
+                Rectangle { visible: glyphCell.chosen && !shell.cut; anchors.centerIn: parent; width: glyphCell.size+shell.px(8); height: width; radius: glyphCell.corner+shell.px(4); color: shell.theme.gap }
+                CutBox { visible: glyphCell.chosen && shell.cut; anchors.centerIn: parent; width: glyphCell.size+shell.px(16); height: width; color: glyphCell.editing ? shell.warning : shell.theme.ring; scale: 1 + 0.16*(1 - shell.cutEase(shell.cutPulse/0.45)); opacity: shell.cutEase(shell.cutPulse/0.3) }
+                CutBox { visible: glyphCell.chosen && shell.cut; anchors.centerIn: parent; width: glyphCell.size+shell.px(8); height: width; color: shell.theme.gap }
                 Rectangle {
+                    visible: !shell.cut
                     anchors.fill: parent; radius: glyphCell.corner
                     color: glyphCell.chosen ? shell.theme.focus : shell.chip
                     border.width: glyphCell.chosen ? 0 : 1; border.color: shell.chipEdge
                     Behavior on color { ColorAnimation { duration: shell.dur(180) } }
+                }
+                CutBox {
+                    visible: shell.cut; anchors.fill: parent
+                    color: glyphCell.chosen ? shell.theme.focus : shell.chip
+                    edge: glyphCell.chosen ? 0 : shell.px(2); edgeColor: shell.chipEdge
                 }
                 Canvas {
                     property int box: glyphCell.big ? shell.px(44) : glyphCell.mid ? shell.px(32) : shell.px(28)
@@ -2820,8 +3072,13 @@ FocusScope {
                 height: shell.levelRow && shell.page === "home" ? Math.round(shell.sourceBaseHeight*k)
                       : shell.inputIconOnly ? zoomed(shell.sourceTileWidth) : Math.max(zoomed(shell.px(64)), pillText.height + zoomed(shell.px(20)))
                 radius: k > 1 ? shell.tileCorner(height, false) : shell.px(18)
-                color: chosen ? shell.theme.focus : shell.chip
-                border.width: chosen ? 0 : 1; border.color: shell.chipEdge
+                color: shell.cut ? "transparent" : chosen ? shell.theme.focus : shell.chip
+                border.width: chosen || shell.cut ? 0 : 1; border.color: shell.chipEdge
+                CutBox {
+                    visible: shell.cut; anchors.fill: parent
+                    color: pill.chosen ? shell.theme.focus : shell.chip
+                    edge: pill.chosen ? 0 : shell.px(2); edgeColor: shell.chipEdge
+                }
                 // Nothing plugged in: the pill stays solid, its text dimmed.
                 readonly property bool dim: !chosen && entry !== undefined && entry.present === false
                 // Editing keeps an amber outline, with the controls above the tile;
@@ -2968,13 +3225,21 @@ FocusScope {
                 Behavior on lift { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
                 transform: Translate { y: tvCell.lift }
                 Behavior on scale { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
-                Rectangle { visible: tvCell.chosen; anchors.centerIn: parent; width: tvCell.size+shell.px(14); height: width; radius: tvCell.corner+shell.px(7); color: tvCell.editing ? shell.warning : shell.theme.ring }
-                Rectangle { visible: tvCell.chosen; anchors.centerIn: parent; width: tvCell.size+shell.px(8); height: width; radius: tvCell.corner+shell.px(4); color: shell.theme.gap }
+                Rectangle { visible: tvCell.chosen && !shell.cut; anchors.centerIn: parent; width: tvCell.size+shell.px(14); height: width; radius: tvCell.corner+shell.px(7); color: tvCell.editing ? shell.warning : shell.theme.ring }
+                Rectangle { visible: tvCell.chosen && !shell.cut; anchors.centerIn: parent; width: tvCell.size+shell.px(8); height: width; radius: tvCell.corner+shell.px(4); color: shell.theme.gap }
+                CutBox { visible: tvCell.chosen && shell.cut; anchors.centerIn: parent; width: tvCell.size+shell.px(16); height: width; color: tvCell.editing ? shell.warning : shell.theme.ring; scale: 1 + 0.16*(1 - shell.cutEase(shell.cutPulse/0.45)); opacity: shell.cutEase(shell.cutPulse/0.3) }
+                CutBox { visible: tvCell.chosen && shell.cut; anchors.centerIn: parent; width: tvCell.size+shell.px(8); height: width; color: shell.theme.gap }
                 Rectangle {
+                    visible: !shell.cut
                     anchors.fill: parent; radius: tvCell.corner
                     color: tvCell.chosen ? shell.theme.focus : shell.chip
                     border.width: tvCell.chosen ? 0 : 1; border.color: shell.chipEdge
                     Behavior on color { ColorAnimation { duration: shell.dur(180) } }
+                }
+                CutBox {
+                    visible: shell.cut; anchors.fill: parent
+                    color: tvCell.chosen ? shell.theme.focus : shell.chip
+                    edge: tvCell.chosen ? 0 : shell.px(2); edgeColor: shell.chipEdge
                 }
                 DeviceIcon {
                     objectName: "tvDeviceGlyph"
@@ -3368,7 +3633,7 @@ FocusScope {
         Text {
             visible: page === "system"
             anchors.right: parent.right; anchors.rightMargin: shell.margin; y: shell.height-shell.px(43)
-            text: "Homebar " + Config.version + (Config.webos ? " · webOS " + Config.webos : "") + (Config.platform ? " · " + Config.platform : "")
+            text: "Cordolo " + Config.version + (Config.webos ? " · webOS " + Config.webos : "") + (Config.platform ? " · " + Config.platform : "")
             font.family: shell.fontName; font.pixelSize: shell.pt(14); color: shell.theme.version
         }
 
@@ -3413,7 +3678,7 @@ FocusScope {
                 }
                 Text {
                     anchors.right: parent.right; anchors.rightMargin: menu.pad; y: shell.px(30) + Math.round(shell.pt(34)*1.3) - shell.pt(14) - shell.px(6)
-                    text: "Homebar " + Config.version + (Config.webos ? " · webOS " + Config.webos : "") + (Config.platform ? " · " + Config.platform : "")
+                    text: "Cordolo " + Config.version + (Config.webos ? " · webOS " + Config.webos : "") + (Config.platform ? " · " + Config.platform : "")
                     font.family: shell.fontName; font.pixelSize: shell.pt(14); color: shell.ink3
                 }
                 Rectangle { x: menu.pad; y: menu.listTop - shell.px(14); width: parent.width - 2*menu.pad; height: 1; color: shell.chipEdge }
@@ -3605,7 +3870,7 @@ FocusScope {
                             visible: valuesPane.key === "about"
                             Text {
                                 width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.1
-                                text: shell.t("about_text")
+                                text: shell.t("about_fork") + "\n\n" + shell.t("about_text")
                                 font.family: shell.fontName; font.pixelSize: shell.pt(19); color: shell.ink2
                             }
                             Row {
@@ -3664,6 +3929,11 @@ FocusScope {
                                 visible: !!shell.setupInfo.url; width: parent.width; elide: Text.ElideRight
                                 text: shell.setupInfo.url.replace(/^http:\/\//, "")
                                 font.family: shell.fontName; font.pixelSize: shell.pt(16); color: shell.ink3
+                            }
+                            Text {
+                                width: parent.width; wrapMode: Text.WordWrap
+                                text: shell.t("place_ok_hint")
+                                font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(18); color: shell.ink
                             }
                         }
                     }
@@ -4045,6 +4315,123 @@ FocusScope {
                             MouseArea {
                                 anchors.fill: parent
                                 onClicked: { shell.noteActivity(); if (shell.appStep === "confirm") shell.answerUninstall(parent.yes); else shell.closeAppMenu(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // The weather place typed on the TV: the letters, the search and the places
+    // found. Above everything; every key and every click is its own.
+    Rectangle {
+        id: placePopup
+        objectName: "placePopup"
+        visible: shell.placePicker
+        z: 61; x: 0; y: 0; width: shell.width; height: shell.height
+        color: Qt.rgba(0, 0, 0, 0.7)
+        MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: { shell.noteActivity(); shell.placeClose(); } }
+        Rectangle {
+            id: placeCard
+            readonly property int keyW: shell.px(78)
+            readonly property int keyH: shell.px(64)
+            readonly property int keyGap: shell.px(10)
+            readonly property int corner: shell.cut ? 0 : shell.px(12)
+            anchors.centerIn: parent
+            width: 10*keyW + 9*keyGap + shell.px(68); height: placeColumn.implicitHeight + shell.px(60)
+            radius: shell.cut ? 0 : shell.px(22); color: shell.chip; border.color: shell.theme.ring; border.width: Math.max(1, 2*shell.u)
+            MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: {} }
+            Column {
+                id: placeColumn
+                x: shell.px(34); y: shell.px(30); width: parent.width - 2*x; spacing: shell.px(18)
+                Text {
+                    text: shell.cut ? shell.t("set_place").toUpperCase() : shell.t("set_place")
+                    font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(26); font.letterSpacing: shell.cut ? 2*shell.u : 0; color: shell.ink
+                }
+                Rectangle {
+                    width: parent.width; height: shell.px(64); radius: placeCard.corner
+                    color: shell.theme.track; border.width: 1; border.color: shell.chipEdge
+                    Text {
+                        objectName: "placeQueryText"
+                        x: shell.px(20); anchors.verticalCenter: parent.verticalCenter; width: parent.width - 2*x; elide: Text.ElideLeft
+                        text: shell.placeQuery === "" ? shell.t("place_type") : shell.placeQuery + "_"
+                        font.family: shell.fontName; font.bold: shell.placeQuery !== ""; font.pixelSize: shell.pt(24); font.letterSpacing: shell.placeQuery !== "" ? 1.5*shell.u : 0
+                        color: shell.placeQuery === "" ? shell.ink3 : shell.ink
+                    }
+                }
+                Grid {
+                    columns: 10; spacing: placeCard.keyGap
+                    Repeater {
+                        model: 30
+                        Rectangle {
+                            readonly property string k: shell.placeKeys[index]
+                            readonly property bool lit: shell.placeResultIndex < 0 && shell.placeKeyIndex === index
+                            objectName: "placeKey" + index
+                            width: placeCard.keyW; height: placeCard.keyH; radius: placeCard.corner
+                            color: lit ? shell.theme.focus : shell.theme.track
+                            Text {
+                                visible: parent.k !== "space"
+                                anchors.centerIn: parent; text: parent.k === "back" ? "\u2190" : parent.k
+                                font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(24); color: parent.lit ? shell.theme.onFocus : shell.ink
+                            }
+                            Rectangle {
+                                visible: parent.k === "space"; anchors.centerIn: parent; anchors.verticalCenterOffset: shell.px(8)
+                                width: shell.px(34); height: Math.max(2, shell.px(4)); color: parent.lit ? shell.theme.onFocus : shell.ink
+                            }
+                            MouseArea {
+                                anchors.fill: parent; hoverEnabled: true
+                                onEntered: { shell.placeKeyIndex = index; shell.placeResultIndex = -1; }
+                                onClicked: { shell.noteActivity(); shell.placePress(index); }
+                            }
+                        }
+                    }
+                }
+                Row {
+                    spacing: placeCard.keyGap
+                    Repeater {
+                        model: ["place_search", "place_auto_btn", "place_close"]
+                        Rectangle {
+                            readonly property bool lit: shell.placeResultIndex < 0 && shell.placeKeyIndex === 30 + index
+                            objectName: "placeAction" + index
+                            width: Math.floor((placeColumn.width - 2*placeCard.keyGap)/3); height: placeCard.keyH; radius: placeCard.corner
+                            color: lit ? shell.theme.focus : shell.theme.track
+                            Text {
+                                anchors.centerIn: parent; width: parent.width - shell.px(20); horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                                text: shell.t(modelData); font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21); color: parent.lit ? shell.theme.onFocus : shell.ink
+                            }
+                            MouseArea {
+                                anchors.fill: parent; hoverEnabled: true
+                                onEntered: { shell.placeKeyIndex = 30 + index; shell.placeResultIndex = -1; }
+                                onClicked: { shell.noteActivity(); shell.placePress(30 + index); }
+                            }
+                        }
+                    }
+                }
+                Text {
+                    visible: shell.placeNote !== ""
+                    width: parent.width; wrapMode: Text.WordWrap
+                    text: shell.placeNote === "" ? "" : shell.t("place_" + shell.placeNote)
+                    font.family: shell.fontName; font.pixelSize: shell.pt(20); color: shell.placeNote === "searching" ? shell.ink2 : shell.warning
+                }
+                Column {
+                    visible: shell.placeResults.length > 0
+                    width: parent.width; spacing: shell.px(6)
+                    Repeater {
+                        model: shell.placeResults
+                        Rectangle {
+                            readonly property bool lit: shell.placeResultIndex === index
+                            objectName: "placeResult" + index
+                            width: parent.width; height: shell.px(56); radius: placeCard.corner
+                            color: lit ? shell.theme.focus : "transparent"
+                            Row {
+                                x: shell.px(20); anchors.verticalCenter: parent.verticalCenter; spacing: shell.px(14)
+                                Text { text: modelData.name; font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21); color: parent.parent.lit ? shell.theme.onFocus : shell.ink }
+                                Text { text: modelData.detail; font.family: shell.fontName; font.pixelSize: shell.pt(19); color: parent.parent.lit ? shell.theme.onFocus2 : shell.ink2; anchors.baseline: parent.children[0].baseline }
+                            }
+                            MouseArea {
+                                anchors.fill: parent; hoverEnabled: true
+                                onEntered: shell.placeResultIndex = index
+                                onClicked: { shell.noteActivity(); shell.placeChoose(index); }
                             }
                         }
                     }

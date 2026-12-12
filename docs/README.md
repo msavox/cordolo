@@ -1,4 +1,4 @@
-# Homebar documentation
+# Cordolo documentation
 
 - [Install, update, uninstall](install.md): requirements, installer options, launch
   method, trying System HOME on webOS 6 to 9, updating from the TV or by hand
@@ -6,7 +6,7 @@
   setting, languages
 - [Themes](themes.md): the nine colour themes, what each colour does, with
   pictures
-- [Compatibility](compatibility.md): how Homebar opens (Home panel, System HOME, additional overlay), webOS
+- [Compatibility](compatibility.md): how Cordolo opens (Home panel, System HOME, additional overlay), webOS
   versions, screen sizes, tested TVs, trying and reporting an untested webOS
 - [How it works](how-it-works.md): the Home panel, System HOME and the overlay,
   the panel on any screen, what is changed on the TV

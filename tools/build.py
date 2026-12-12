@@ -84,6 +84,8 @@ def panel_qml():
     q = replace_once(q, "import WebOSServices 1.0\n", "")
     q = replace_once(q, 'source: "%sInter-Regular.ttf"' % WEBOS4_FONTS, 'source: "fonts/Inter-Regular.ttf"')
     q = replace_once(q, 'source: "%sInter-Bold.ttf"' % WEBOS4_FONTS, 'source: "fonts/Inter-Bold.ttf"')
+    # Any other face shipped in ui/fonts (the cut themes' title faces) comes from the package too.
+    q = q.replace('source: "%s' % WEBOS4_FONTS, 'source: "fonts/')
     bridge = "".join(line for line in (ROOT / "webos10/panel-bridge.qml").read_text().splitlines(True)
                      if not line.startswith("//"))
     start = q.index("    Service {\n        id: launchService")
@@ -121,7 +123,7 @@ def webos10_ipk(spec, version):
         (app_dir + "About.js", (ROOT / "ui/About.js").read_bytes()),
         (app_dir + "icon.png", (ROOT / "ui/icon.png").read_bytes()),
     ]
-    files += [(app_dir + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml")]
+    files += [(app_dir + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml")]
     files += [(app_dir + "input-icons/" + p.name, p.read_bytes()) for p in input_icon_files()]
     files += [(app_dir + "fonts/" + p.name, p.read_bytes()) for p in sorted((ROOT / "ui/fonts").iterdir())]
     files += [(svc_dir + p.name, p.read_bytes()) for p in sorted((ROOT / "webos10/helper").glob("*.js"))]
@@ -137,7 +139,7 @@ def webos10_ipk(spec, version):
              "loc_name": "Homebar", "package_format_version": 2}, indent=1).encode()),
     ]
     control = ("Package: %s\nVersion: %s\nSection: misc\nPriority: optional\nArchitecture: all\n"
-               "Maintainer: rawinek\nDescription: Homebar, a home screen bar for webOS 10\n"
+               "Maintainer: msavox\nDescription: Cordolo, a home screen bar for webOS 10 (a fork of Homebar)\n"
                % (APP, package_version)).encode()
     return ar([("debian-binary", b"2.0\n"), ("control.tar.gz", tgz([("control", control)])),
                ("data.tar.gz", tgz(files))])
@@ -158,7 +160,7 @@ def release_files(spec, version):
     ]
     for name in ("Launcher.qml", "FavouriteStore.qml", "Strings.js", "Themes.js", "About.js", "icon.png"):
         files.append(("ui/" + name, (ROOT / "ui" / name).read_bytes()))
-    files += [("ui/" + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml")]
+    files += [("ui/" + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml")]
     files += [("ui/input-icons/" + p.name, p.read_bytes()) for p in input_icon_files()]
     files += [("ui/fonts/" + p.name, p.read_bytes()) for p in sorted((ROOT / "ui/fonts").iterdir())]
     for name in ("install.sh", "uninstall.sh", "apply.sh"):

@@ -53,7 +53,7 @@ def panel(app_dir):
     stubs += "    function buttonLoadRun() {}\n    function buttonCaptureRun(id, fresh) {}\n    function buttonBindRun(code) {}\n    function buttonUnbindRun() {}\n"
     (app_dir / "Launcher.qml").write_text(q[:start] + stubs + q[end:])
     (app_dir / "WebOS.js").write_text(".pragma library\nvar Key_webOS_Back = 461;\nvar Key_webOS_Yellow = 405;\nvar Key_webOS_Red = 403;\n")
-    for name in ("FavouriteStore.qml", "Strings.js", "Themes.js", "About.js", "DeviceIcons.js", "DeviceIcon.qml"):
+    for name in ("FavouriteStore.qml", "Strings.js", "Themes.js", "About.js", "DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml"):
         (app_dir / name).write_bytes((ROOT / "ui" / name).read_bytes())
     shutil.copytree(ROOT / "ui/input-icons", app_dir / "input-icons")
     apps = []

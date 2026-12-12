@@ -17,7 +17,7 @@
 - **Additional overlay** (webOS 6 or newer): node 8 or newer. It opens from its
   app tile with nothing else; for a button, Input Hook or Magic Mapper.
 - **Overlay with HOME via mapper** (the default on webOS 6 to 9): Input Hook, or
-  an existing supported Magic Mapper HOME shortcut to Homebar. Install and open
+  an existing supported Magic Mapper HOME shortcut to Cordolo. Install and open
   Input Hook from the Homebrew Channel first if you do not have it.
 - The TV's own `node`, `tar` and `curl`/`wget` (present on the tested TVs).
 - For the Home panel on a TV with LG's two Home screens (some 2019 models):
@@ -25,7 +25,7 @@
   [Compatibility](compatibility.md#webos-versions).
 
 Which webOS versions work, and which method a TV gets, is in
-[Compatibility](compatibility.md#how-homebar-opens).
+[Compatibility](compatibility.md#how-cordolo-opens).
 
 ## Install
 
@@ -33,7 +33,7 @@ Log in to the TV as root (`ssh root@<tv-ip>`, or `telnet <tv-ip>`), then:
 
 ```sh
 cd /tmp
-curl -fL -o rawin-launcher.tar.gz https://github.com/rawinek/webos-homebar/releases/latest/download/rawin-launcher.tar.gz
+curl -fL -o rawin-launcher.tar.gz https://github.com/msavox/cordolo/releases/latest/download/rawin-launcher.tar.gz
 rm -rf rawin-launcher && tar xzf rawin-launcher.tar.gz
 sh rawin-launcher/install.sh
 ```
@@ -41,10 +41,10 @@ sh rawin-launcher/install.sh
 With wget instead of curl: `wget -O rawin-launcher.tar.gz <the same URL>`.
 This always takes the latest release; for another one, download
 `rawin-launcher.tar.gz` from its page under
-[Releases](https://github.com/rawinek/webos-homebar/releases). The installer
+[Releases](https://github.com/msavox/cordolo/releases). The installer
 says which webOS it found, picks the method the TV has the makings for,
 prints each step and ends with "Press HOME on the remote" (additional overlay:
-"Open Homebar with your configured button or app tile"). The file and the
+"Open Cordolo with your configured button or app tile"). The file and the
 folder keep the project's first name, `rawin-launcher`, as do the installed
 files (see [How it works → Names](how-it-works.md#names)).
 
@@ -59,7 +59,7 @@ Installer options:
 | `--replace-lg-home` | Overlay on an untested webOS: put the black stand-in in LG Home's place anyway (on webOS 10 it always is) |
 | `--native-home` | System HOME on webOS 6, 10 and 11, without an Input Hook binding. See [Launch method](#launch-method) |
 | `--try-native-home` | A trial of System HOME on **webOS 7, 8 or 9** (not 5 or older; on 6, 10 and 11 use `--native-home`): it writes a log to report. See [System HOME on webOS 6 to 9](#system-home-on-webos-6-to-9) |
-| `--additional-overlay` | Keep the main Home (LG's, Luma's or Glasshouse's); Homebar is added and you map a button to it |
+| `--additional-overlay` | Keep the main Home (LG's, Luma's or Glasshouse's); Cordolo is added and you map a button to it |
 | `--home-key=CODE` | Overlay: bind this key code as HOME (the number Input Hook logs for it) |
 | `--home-key=ask` | Overlay: ask for a press of HOME, also when a key is already bound |
 | `--home-key-exec` | Overlay: send that press through Input Hook's *Execute* action with `noSplash`/`spinner:false`, so the app manager does not show its loading spinner when the panel has to start. Experimental: Input Hook must be able to run commands, so try it and keep the plain binding if HOME stops opening the panel |
@@ -152,7 +152,7 @@ What a fresh install picks, in this order:
    or a mapper configuration cannot be checked: no foreign HOME mapping is ever
    overwritten.
 4. Otherwise the **overlay with HOME via Input Hook** (webOS 6 to 9). A
-   recognised Magic Mapper HOME shortcut to Homebar is kept without a second
+   recognised Magic Mapper HOME shortcut to Cordolo is kept without a second
    Input Hook binding.
 
 Choose explicitly from the unpacked release:
@@ -169,15 +169,15 @@ an offer under **Launcher settings → Advanced → Launch method**. Applying it
 explicit change, not a silent update migration. An unknown or conflicting HOME
 rule must be resolved first, or use the additional overlay instead.
 
-Recognised Homebar rules in Input Hook and supported Magic Mapper configurations
+Recognised Cordolo rules in Input Hook and supported Magic Mapper configurations
 are backed up and removed during a system-HOME transition. Other actions,
 conditions and mapper settings stay. Active supported Magic Mapper is restarted;
 a failed reload rolls back the change. Additional overlay restores earlier
 non-HOME shortcuts only where the current rule has not been changed by the user.
 Assign its button to `org.rawin.launcher` in your mapper, or use the app tile
-([how](#mapping-a-button-to-homebar)).
+([how](#mapping-a-button-to-cordolo)).
 
-Uninstall removes only recognised Homebar rules from both mappers. If an
+Uninstall removes only recognised Cordolo rules from both mappers. If an
 unsupported mapper cannot be updated safely, it stops with instructions to inspect
 and fix the unsupported configuration first. It does not uninstall either mapper.
 
@@ -186,13 +186,13 @@ ways in the settings, restarts; a user runs it on an LG G5 (webOS 11.2). Other
 launchers and the full matrix of mapper versions are tested locally only so
 far; reports are welcome.
 
-### Mapping a button to Homebar
+### Mapping a button to Cordolo
 
-In the additional overlay Homebar opens from its **app tile** with nothing
+In the additional overlay Cordolo opens from its **app tile** with nothing
 set up. For a button, *Launcher settings → Remote → Remote button* asks you to
 press it twice and writes the rule to Input Hook or Magic Mapper
 ([details](using.md#remote-button-overlay-modes)). By hand, make the mapper
-*launch the app* `org.rawin.launcher` (the name Homebar's app has; not "Homebar"):
+*launch the app* `org.rawin.launcher` (the name Cordolo's app has; not "Cordolo"):
 
 - **Input Hook** (`/home/root/.config/lginputhook/keybinds.json`, or its app):
   the key is the button's **uinput code**, not its key id. Press the button
@@ -209,7 +209,7 @@ press it twice and writes the rule to Input Hook or Magic Mapper
   ```
 
 Do not map HOME this way in the additional overlay: HOME stays with LG Home,
-Luma or Glasshouse. Homebar does not choose a button for you; switching
+Luma or Glasshouse. Cordolo does not choose a button for you; switching
 methods only backs up and restores its own earlier rules, as described above.
 
 ### System HOME on webOS 6 to 9
@@ -218,9 +218,9 @@ System HOME is tested on webOS 10 and 11 and works on webOS 6 (an LG C1 with
 webOS 6.5.3, issue #17). On webOS 6 it is a regular choice: install with
 `sh install.sh --native-home`, or pick *System HOME* in *Launcher settings →
 Launch method*. A fresh install there still gets the overlay. On webOS 6 the
-app manager cannot reread a replaced Home, so Homebar replaces LG Home's
+app manager cannot reread a replaced Home, so Cordolo replaces LG Home's
 program instead (as Luma does): a script mounted over it runs the system's
-`qml-runner` on Homebar's host. Each switch checks within 25 seconds that the
+`qml-runner` on Cordolo's host. Each switch checks within 25 seconds that the
 host came up and gives LG Home back at once if it did not.
 
 On webOS 7 the app manager cannot reread a replaced Home either (it has no
@@ -247,9 +247,9 @@ output. Copy it off the TV with
 ssh root@<tv-ip> cat /tmp/homebar-native-trial.txt > homebar-native-trial.txt
 ```
 
-and attach it to a [GitHub issue](https://github.com/rawinek/webos-homebar/issues)
+and attach it to a [GitHub issue](https://github.com/msavox/cordolo/issues)
 together with the TV model, the webOS version (*Settings → General → About*)
-and what you saw when pressing HOME (Homebar, LG Home, a black screen, nothing).
+and what you saw when pressing HOME (Cordolo, LG Home, a black screen, nothing).
 While the trial is on, *Launcher settings → Advanced → Launch method* shows that it is
 experimental and offers both modes, so you can switch back to *Additional
 overlay* there. Uninstalling (`sh /var/lib/webosbrew/rawin-launcher-home/uninstall.sh`)

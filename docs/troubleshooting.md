@@ -38,13 +38,13 @@ the boot log (`/tmp/rawin-launcher-boot.log`: what the boot hook did, with the
 seconds since boot) and the launcher's lines from the system log. No IP addresses, serial numbers or
 accounts. Copy it to a computer with
 `ssh root@<tv-ip> cat /tmp/rawin-launcher-diagnose.txt > diagnose.txt`
-and attach it to an [issue](https://github.com/rawinek/webos-homebar/issues).
+and attach it to an [issue](https://github.com/msavox/cordolo/issues).
 
 `probe.sh` on its own says which variant fits and why, and changes nothing:
 `sh /var/lib/webosbrew/rawin-launcher/probe.sh` (or `…/rawin-launcher-home/probe.sh`,
 or `sh rawin-launcher/probe.sh` from the release).
 
-## HOME opens LG's Home, not Homebar (Home panel)
+## HOME opens LG's Home, not Cordolo (Home panel)
 
 On a webOS 4 or 5 TV with two Homes (see
 [Compatibility](compatibility.md#webos-versions)) the TV's *Home screen*
@@ -55,21 +55,21 @@ never shows. Set it to *Basic*; nothing needs to be installed again.
 
 ## With Glasshouse (overlay)
 
-Homebar and [Glasshouse](https://github.com/rorygallagher2024/glasshouse)'s
-Home both want the HOME button. With Glasshouse's Home switched on, Homebar
+Cordolo and [Glasshouse](https://github.com/rorygallagher2024/glasshouse)'s
+Home both want the HOME button. With Glasshouse's Home switched on, Cordolo
 leaves Home to it: no black stand-in, and from 0.15.3 the helper no longer
 switches the TV to an input when Glasshouse's Home comes up (before, it
-flashed and went to HDMI 1). HOME opens Homebar only while Input Hook has
+flashed and went to HDMI 1). HOME opens Cordolo only while Input Hook has
 it; if HOME opens Glasshouse instead, `diagnose.sh` shows what Input Hook
 does with the key (*HOME button (Input Hook)*).
 
 ## HOME does nothing (System HOME)
 
-On webOS 10 and 11 (and the trial on 6 to 9) HOME is Homebar's own Home. If it
+On webOS 10 and 11 (and the trial on 6 to 9) HOME is Cordolo's own Home. If it
 shows LG's Home, nothing, or a black screen:
 
 - `sh /var/lib/webosbrew/rawin-launcher-home/takeover.sh status` says whether
-  the Homebar host is mounted ("stand-in mounted") or LG's Home is. The same
+  the Cordolo host is mounted ("stand-in mounted") or LG's Home is. The same
   folder's `diagnose.sh` shows the mode, the Home owner and the boot log.
 - **Restart the TV.** The app manager keeps what it read about Home until it
   restarts; if a switch between methods went wrong, a restart clears it.
@@ -81,20 +81,20 @@ shows LG's Home, nothing, or a black screen:
 
 ## The remote stops after holding BACK (webOS 11)
 
-On webOS 11 (tested on an LG G5), holding BACK while Homebar is open makes
-the TV hide Homebar by itself: a held BACK becomes the TV's EXIT key, which
-webOS 11 handles before it reaches Homebar, even though Homebar claims it.
-Homebar gets no sign of it, so the remote stays with the hidden panel.
-Press HOME to get the remote back. A short BACK closes Homebar normally;
+On webOS 11 (tested on an LG G5), holding BACK while Cordolo is open makes
+the TV hide Cordolo by itself: a held BACK becomes the TV's EXIT key, which
+webOS 11 handles before it reaches Cordolo, even though Cordolo claims it.
+Cordolo gets no sign of it, so the remote stays with the hidden panel.
+Press HOME to get the remote back. A short BACK closes Cordolo normally;
 webOS 10 is not affected.
 
 ## HOME does nothing (overlay)
 
-In the additional overlay HOME stays with LG on purpose: open Homebar from its
+In the additional overlay HOME stays with LG on purpose: open Cordolo from its
 app tile, or from the button you chose in *Launcher settings → Remote → Remote
 button* (or mapped by hand in Input Hook or Magic Mapper to launch
 `org.rawin.launcher`). If that button does nothing, check that the mapper runs
-and reads the remote: the popup says so when Homebar saves it. The rest of this section is for HOME via Input Hook.
+and reads the remote: the popup says so when Cordolo saves it. The rest of this section is for HOME via Input Hook.
 
 Run from a terminal, the installer asks for a press of HOME and binds the
 key Input Hook logs for it; without a press, or from the panel's updater, it
@@ -117,11 +117,11 @@ moment later, and the TV goes back to the input. A TV woken from standby
 does not boot, so this is only seen after a power cut, a `reboot` or a
 firmware update. The boot log in `diagnose.sh` shows when each step ran.
 
-System HOME is the same: Homebar takes LG Home's place from its boot hook, so
+System HOME is the same: Cordolo takes LG Home's place from its boot hook, so
 until a few seconds after the hooks begin, HOME opens LG's Home. On webOS 10
 and 11 that can be close to a minute after a power cut, since the app manager
-has to be up before it reads Homebar in; on webOS 6 Homebar replaces the Home
-program once its helper has started. From then on HOME opens Homebar, also
+has to be up before it reads Cordolo in; on webOS 6 Cordolo replaces the Home
+program once its helper has started. From then on HOME opens Cordolo, also
 after standby.
 
 ## No weather in the chip
@@ -157,7 +157,7 @@ was never tested:
   Home that is not a QML app, or whose files differ too much for the patch;
   for the overlay the Homebrew Channel, Input Hook or a node older than 8.
 - **Home panel: LG's ribbon shows instead of the panel**, with a *BLUE · back
-  to Homebar* badge in the corner. The panel failed to load; LG's Home is
+  to Cordolo* badge in the corner. The panel failed to load; LG's Home is
   still usable. `diagnose.sh` has the error lines; the overlay may work
   instead (`sh install.sh --overlay`, after `uninstall.sh`).
 - **Home panel: the panel shows but something of LG's stays in the way**

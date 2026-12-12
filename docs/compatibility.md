@@ -1,21 +1,21 @@
 # Compatibility
 
-- [How Homebar opens](#how-homebar-opens)
+- [How Cordolo opens](#how-cordolo-opens)
 - [webOS versions](#webos-versions)
 - [Screen sizes](#screen-sizes)
 - [Tested TVs](#tested-tvs)
 - [Trying an untested webOS](#trying-an-untested-webos)
 
-## How Homebar opens
+## How Cordolo opens
 
-Homebar is one panel (`ui/Launcher.qml`), put on the screen in one of three
+Cordolo is one panel (`ui/Launcher.qml`), put on the screen in one of three
 ways. The installer picks by what the TV has, not by its version number:
 
 | Method | What it is | Needs | Where it fits |
 | :--- | :--- | :--- | :--- |
 | **Home panel** | The panel is loaded *inside* LG's Home, a QML app (webOS 4 and 5: the ribbon Home, e.g. LG C9); LG's HOME handling, window and lifecycle are kept | Root | webOS 3 to 5, where the patch fits |
-| **System HOME (native)** | Homebar replaces LG's Home. On webOS 9 to 11 LG's Home is a Flutter app; Homebar's own QML host (run by the system's `qml-runner`, with a native lifecycle) is mounted under LG Home's id (`com.webos.app.home`), so HOME, BACK out of an app and waking all open it. LG's files stay underneath, and the mount ends with a reboot (a boot hook applies it again) | Root; no Input Hook, no mapper | webOS 10 and 11 (tested on 10.3 and 11.2) and, by choice, webOS 6 (tested on 6.5.3); webOS 7 to 9 as a trial (works on 7.6) |
-| **Additional overlay** | A separate overlay app plus a root helper; LG Home (or Luma, Glasshouse) keeps HOME. Homebar opens from its app tile or from a button set in Input Hook or Magic Mapper (*Launcher settings → Remote → Remote button* does it) | The tile: nothing; a button: Input Hook or Magic Mapper; node 8 or newer | webOS 6 or newer (checked on 10) |
+| **System HOME (native)** | Cordolo replaces LG's Home. On webOS 9 to 11 LG's Home is a Flutter app; Cordolo's own QML host (run by the system's `qml-runner`, with a native lifecycle) is mounted under LG Home's id (`com.webos.app.home`), so HOME, BACK out of an app and waking all open it. LG's files stay underneath, and the mount ends with a reboot (a boot hook applies it again) | Root; no Input Hook, no mapper | webOS 10 and 11 (tested on 10.3 and 11.2) and, by choice, webOS 6 (tested on 6.5.3); webOS 7 to 9 as a trial (works on 7.6) |
+| **Additional overlay** | A separate overlay app plus a root helper; LG Home (or Luma, Glasshouse) keeps HOME. Cordolo opens from its app tile or from a button set in Input Hook or Magic Mapper (*Launcher settings → Remote → Remote button* does it) | The tile: nothing; a button: Input Hook or Magic Mapper; node 8 or newer | webOS 6 or newer (checked on 10) |
 
 The overlay can also bind HOME itself through Input Hook (*HOME via mapper*;
 on webOS 10 with a black stand-in in LG Home's place). That is the default on
@@ -58,7 +58,7 @@ name next to it.
 | 7.x | webOS 22 | 2022 | QML, as far as known; the full-screen Home | Overlay, HOME via Input Hook; LG's Home kept unless `--replace-lg-home` | Overlay **tested on 7.5** (a 2022 TV, by a user); System HOME: `--try-native-home` trial, **works on 7.6** (LG UQ75, by a user) |
 | 8.x | webOS 23 | 2023 | QML, as far as known; the full-screen Home | Most likely the overlay, as on 6.x | Untested; System HOME: `--try-native-home` trial |
 | 9.x | webOS 24 | 2024 | Flutter, like 10.x | Overlay, HOME via Input Hook; LG's Home kept unless `--replace-lg-home`. System HOME is the most likely next one to work: Glasshouse and Luma replace LG's Home on it | Untested; System HOME: `--try-native-home` trial |
-| 10.x | webOS 25 | 2025 | Flutter | System HOME (Homebar as the TV's Home); the additional overlay when another launcher owns HOME; the overlay with the black stand-in for installs that bound HOME in Input Hook | **Tested on 10.3** (System HOME on a B4, overlay on a UR78) |
+| 10.x | webOS 25 | 2025 | Flutter | System HOME (Cordolo as the TV's Home); the additional overlay when another launcher owns HOME; the overlay with the black stand-in for installs that bound HOME in Input Hook | **Tested on 10.3** (System HOME on a B4, overlay on a UR78) |
 | 11.x | webOS 26 | 2026 | Flutter, like 10.x | System HOME, as on 10.x | **Tested on 11.2** (LG G5, by a user) |
 
 What the untested rows rest on:
@@ -79,12 +79,12 @@ What the untested rows rest on:
   (11 experimentally) and [Luma](https://github.com/ecklf/lg-luma) lists
   takeover on 5, 6, 10 and 11 and fails on 4. On webOS 5 and 6 the app manager
   cannot reread a mounted Home manifest, so Luma replaces LG Home's program
-  instead; Homebar does the same on webOS 6, with a script that runs the
-  system's `qml-runner` on Homebar's host (tested on LG C1s, webOS 6.5.3).
+  instead; Cordolo does the same on webOS 6, with a script that runs the
+  system's `qml-runner` on Cordolo's host (tested on LG C1s, webOS 6.5.3).
   Hence System HOME is the default on 10/11, a choice on 6 and an opt-in trial
   on 7 to 9. On webOS 11 the app
   manager refuses that block unless it carries `forceBlockSystemApp` (its schema
-  lists the field), which Homebar sends there since 0.19.5.
+  lists the field), which Cordolo sends there since 0.19.5.
 
 Other models with the tested webOS versions may work. If the patch does not
 fit a webOS 4 TV's Home (another firmware), the installer says so and stops
@@ -144,14 +144,14 @@ pills, one with DisplayPort or USB-C shows those too.
 fits; `--probe` first shows what it would do. Two more things help:
 
 - **webOS 7, 8 or 9:** `sh install.sh --try-native-home` tries System HOME (on webOS 6 it is a regular choice, `--native-home`). It
-  checks within 25 seconds that the app manager runs Homebar's Home and gives
+  checks within 25 seconds that the app manager runs Cordolo's Home and gives
   LG's Home back at once if not; it writes `/tmp/homebar-native-trial.txt`
   ([details](install.md#system-home-on-webos-6-to-9)).
 - **Any other TV:** the file from `diagnose.sh` (see
   [Troubleshooting](troubleshooting.md#diagnose)).
 
 Whether it worked or not, open a
-[GitHub issue](https://github.com/rawinek/webos-homebar/issues) with the TV
+[GitHub issue](https://github.com/msavox/cordolo/issues) with the TV
 model, the webOS version (*Settings → General → About this TV*), the method
 that was installed, what HOME did, and that file. What can go wrong and how to
 get LG's Home back is in

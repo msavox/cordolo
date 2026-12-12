@@ -8,7 +8,7 @@
 - [Launcher settings](#launcher-settings)
 - [Device icons](#device-icons)
 - [Backup](#backup)
-- [Restarting Homebar](#restarting-homebar)
+- [Restarting Cordolo](#restarting-cordolo)
 - [Languages](#languages)
 - [Launch method](#launch-method-overlay-builds)
 - [Remote button](#remote-button-overlay-modes)
@@ -61,7 +61,7 @@ stays visible above it. One row, from the left (with *Row order* set to
   first when on. The *Free up memory* setting chooses between closing the apps
   in the background and opening LG's Memory Optimizer, one or the other.
   Closing closes the apps you opened that are not on screen, one by one; the
-  app on screen, Homebar and LG's own apps stay, so the picture stays as it is
+  app on screen, Cordolo and LG's own apps stay, so the picture stays as it is
   and a notice says whether anything was running. The tile's
   name follows that choice. Opening LG's screen does not press *Start*;
   on the tested webOS 25 that button closes recent application windows.
@@ -78,7 +78,7 @@ The focused item's name shows above the row, and the hints under it say what
 OK and the other keys do, the remote's colour keys in their own colour
 (YELLOW does what holding OK does, except in *Apps*, where it adds or removes
 the favourite and holding OK opens the app's menu; RED hides an app in *Apps*). The chip in the top-right corner shows what is on
-screen, the [weather](#weather) and the time; each of the three can be hidden. HOME pressed again closes the panel too (on the Home panel the remote sends it to Homebar as a key; on the overlay HOME toggles it). With the Magic Remote pointer, a click anywhere that is not a tile closes it as well, on Home, *Apps*, *Inputs* and *System* (not in the settings menu, while a tile is edited or with a question on screen), as LG's own input list closes on a click above it. BACK closes the panel; from *Apps* or *System* it goes
+screen, the [weather](#weather) and the time; each of the three can be hidden. HOME pressed again closes the panel too (on the Home panel the remote sends it to Cordolo as a key; on the overlay HOME toggles it). With the Magic Remote pointer, a click anywhere that is not a tile closes it as well, on Home, *Apps*, *Inputs* and *System* (not in the settings menu, while a tile is edited or with a question on screen), as LG's own input list closes on a click above it. BACK closes the panel; from *Apps* or *System* it goes
 back to Home. The panel fits the TV's screen, HD or FHD/UHD, at the same
 proportions. Each input fits its own label or CEC name and optional second
 line, with padding, up to 200 px at FHD. Short names keep their pills narrow.
@@ -149,8 +149,8 @@ focused: the colour the build knows for it, else one read from its icon.
 **Hold OK** on an app (or hold a pointer click) for its menu: add it to or
 remove it from the favourites, hide it, or **uninstall** it. *Uninstall* is
 there only for apps the TV lets go of, those from the LG Content Store and
-the Homebrew Channel, never for LG's own apps, Homebar, the Homebrew Channel
-or Input Hook. Homebar asks first (the answer starts on *No*); the TV then
+the Homebrew Channel, never for LG's own apps, Cordolo, the Homebrew Channel
+or Input Hook. Cordolo asks first (the answer starts on *No*); the TV then
 removes the app and its data in a few seconds, and it leaves the favourites
 and the hidden apps too. An app from the store can be installed again from
 there, a Homebrew one from the Homebrew Channel.
@@ -192,7 +192,7 @@ left are the settings in groups, each with its value; on the right the
 values of the focused one, with a dot on the chosen value. ▲ ▼ move between
 the settings; OK or ▶ goes into the values, where ▲ ▼ choose (each value
 applies at once, so the menu itself is the preview) and OK or ◀ come back;
-BACK closes the menu. *About Homebar*, first, shows the version and a code
+BACK closes the menu. *About Cordolo*, first, shows the version and a code
 to support the project. *Back up*, *Restore* and *Updates* show their status
 on the right and act on OK; when a new version is found, *Updates* also
 shows what changes in it, from its release notes. *Weather place* shows a
@@ -207,10 +207,10 @@ at *Larger* and the 12-hour clock:
 
 | Group | Setting | Values |
 | :--- | :--- | :--- |
-| About | About Homebar | The version, a code to [buy me a coffee](https://buymeacoffee.com/rawin) and where the source is. The menu opens here |
+| About | About Cordolo | The version, a code to [buy me a coffee](https://buymeacoffee.com/rawin) and where the source is. The menu opens here |
 | Look | Language | *System language* (the TV's menu language, when it is one of the [languages](#languages)), or one of them by hand |
 | | Theme | Default, one of eight two-colour themes or one of four AMOLED (black) themes, see [Themes](themes.md) |
-| | Shade behind Homebar | On (default) or off: the dark shade under the name and the row, and the glow in the focused app's colour. Off leaves the picture as it is, in every theme; the settings menu keeps its shade so it stays readable |
+| | Shade behind Cordolo | On (default) or off: the dark shade under the name and the row, and the glow in the focused app's colour. Off leaves the picture as it is, in every theme; the settings menu keeps its shade so it stays readable |
 | | Text size | Normal, Large or Larger: the names, hints, labels and the menu grow; the tiles and pills keep their size (see *Tile size*), so the row still fits |
 | | Tile size | *Large* (default, the full tile), *Medium*, or *Small*: as tall as the input pills and shortcuts, so the Home row is level. It sets the first group of the Home row (the favourites, or the inputs with *Row order* set to *Inputs, then favourites*), the icons in *All applications* (smaller icons, more columns) and the tiles on the *System* page. On Home the first group still gets smaller when the rest of the row leaves too little room |
 | | Same height on the Home row | *Off* (default) or *On*. On: every tile of the Home row is as tall as the *Tile size*, in either *Row order*: the favourites, the input pills and *TV*, and the shortcuts. A pill keeps its shape, so it gets wider, never taller than a tile. When the row at that size would not fit, all of them get smaller together, down to the pills' own height |
@@ -232,14 +232,14 @@ at *Larger* and the 12-hour clock:
 | | Weather place | The place of the weather; a code on the right opens a page on a phone to choose it. This and the two below show only while the weather is on in *Items* |
 | | Temperature unit | *Automatic* (°F when the TV's language is set for the United States, else °C), Celsius or Fahrenheit |
 | | Temperature | *Actual* temperature from Open-Meteo, or *Feels like* (`apparent_temperature`, its equivalent of RealFeel) |
-| Remote | After holding BACK | Compatibility overlay and System HOME: the last input, TV, any physical input (including hidden ones), or *Do nothing* (Homebar leaves the TV to LG). In System HOME this applies when an app leaves no full-screen card; ordinary HOME over a playing app does not switch inputs. Additional overlay and the older Home panel leave returns to LG |
-| | Remote button | The remote button that opens Homebar besides HOME, set in Input Hook or Magic Mapper for you; overlay modes only, see [Remote button](#remote-button-overlay-modes) |
+| Remote | After holding BACK | Compatibility overlay and System HOME: the last input, TV, any physical input (including hidden ones), or *Do nothing* (Cordolo leaves the TV to LG). In System HOME this applies when an app leaves no full-screen card; ordinary HOME over a playing app does not switch inputs. Additional overlay and the older Home panel leave returns to LG |
+| | Remote button | The remote button that opens Cordolo besides HOME, set in Input Hook or Magic Mapper for you; overlay modes only, see [Remote button](#remote-button-overlay-modes) |
 | Backup | Back up favourites and settings | OK writes everything the launcher keeps to a file next to it; the status says when the last backup was made, see [Backup](#backup) |
 | | Restore from the backup | OK brings that file back |
 | Updates | Check for updates | The installed version; OK checks, downloads and installs a new release, see [Update](install.md#update). The launcher also looks once a day, the first time Home opens, and shows a dot on *System* and *Launcher settings* when a new version is there |
 | | Test builds | Also offer pre-releases as updates |
 | Advanced | Launch method | *System HOME (native)* or *Additional overlay*, with what the focused one does, the launch checks and a Yes/No popup before anything changes; shown on overlay builds, see [Launch method](#launch-method-overlay-builds) |
-| | Restart Homebar | Restarts the Homebar process and opens it again. Use it when the panel stops responding; favourites and settings stay saved |
+| | Restart Cordolo | Restarts the Cordolo process and opens it again. Use it when the panel stops responding; favourites and settings stay saved |
 
 A setting that changes nothing as things stand is left out of the menu until it would; the focus stays on the setting it was on when rows come or go.
 
@@ -256,7 +256,7 @@ Onkyo, Panasonic, Samsung, Sony, Steam, Xiaomi and XGIMI. Generic symbols includ
 a soundbar, AV receiver, amplifier, projector, console, decoder, monitor, disc
 player, speaker, speakers, streamer, satellite receiver and HDMI. USB drives and
 the AV, Component and SCART inputs get their own port symbol by default. They are
-selected manually; Homebar does not guess from device names or change TV settings.
+selected manually; Cordolo does not guess from device names or change TV settings.
 The icons work offline and follow the theme's text colour. Four additional TV
 symbols are restricted to the Live TV tile. All icon fields are 48 × 48 px,
 including layouts with text. Transparent margins and optical sizing are normalised
@@ -305,9 +305,9 @@ uninstaller removes it with the rest. From a computer,
 `tools/deploy.py --host <tv-ip> --backup file.json` copies it over, and
 `--restore file.json` puts a file on the TV for *Restore*.
 
-## Restarting Homebar
+## Restarting Cordolo
 
-*System → Launcher settings → Restart Homebar* restarts Homebar and opens it
+*System → Launcher settings → Restart Cordolo* restarts Cordolo and opens it
 again. Favourites and settings stay. On the Home panel this restarts LG Home's
 process, so reopening the bar can take a few seconds.
 
@@ -334,26 +334,26 @@ Portuguese falls back to Portuguese first. Corrections and new languages are wel
 
 ## Launch method (overlay builds)
 
-**Launcher settings → Advanced → Launch method** lists the two ways to open Homebar,
+**Launcher settings → Advanced → Launch method** lists the two ways to open Cordolo,
 with what the focused one does under the list, and the current launch checks:
 
-- **System HOME (native)** makes Homebar the TV's HOME screen. HOME opens it
+- **System HOME (native)** makes Cordolo the TV's HOME screen. HOME opens it
   directly, with no Input Hook or mapper; LG's Home screen is replaced. webOS 10
   and 11 only.
 - **Additional overlay** keeps LG Home (or Luma, Glasshouse) on HOME and adds
-  Homebar as an extra bar, opened from a button you assign in Input Hook or
+  Cordolo as an extra bar, opened from a button you assign in Input Hook or
   Magic Mapper, or from its app tile (it is always in LG's app list in this mode).
 
 The older Home-panel integration has no mode switch.
 
 Hover and arrows only move focus. **OK or a click on a method opens a popup that
 says what will happen; Yes applies it, No (the default) or BACK cancels.** The
-popup lists the restart and any old Homebar mappings to remove. If configuration
+popup lists the restart and any old Cordolo mappings to remove. If configuration
 changes meanwhile, the popup closes and you review again. Favourites and
-settings stay. When the switch is done, Homebar says so once and advises
+settings stay. When the switch is done, Cordolo says so once and advises
 restarting the TV if anything misbehaves.
 
-System HOME takes the main launcher role. Recognised Homebar `launch`/single
+System HOME takes the main launcher role. Recognised Cordolo `launch`/single
 `luna-send` rules in Input Hook and `launch_app` rules in Magic Mapper are backed
 up and removed. Conditional entries and lists are handled individually: unrelated
 actions and `magic_mapper_settings` are preserved. A remaining conflicting HOME
@@ -364,14 +364,14 @@ attention rather than a guessed rewrite.
 Additional overlay keeps LG Home, Luma or Glasshouse and does not force HDMI when
 an app closes. Choose a button in [Remote button](#remote-button-overlay-modes)
 (or set one to `org.rawin.launcher` in your mapper by hand,
-[how](install.md#mapping-a-button-to-homebar)), or open the Homebar app tile. Earlier non-HOME shortcuts are restored only if their current
+[how](install.md#mapping-a-button-to-cordolo)), or open the Cordolo app tile. Earlier non-HOME shortcuts are restored only if their current
 values match the previous cleanup; your later edits are never overwritten.
-Homebar does not choose a spare button or uninstall either mapper for you.
+Cordolo does not choose a spare button or uninstall either mapper for you.
 
-Checks run on opening Homebar, entering Launch method and during boot. New
-conflicts are reported with instructions. Homebar never reclaims HOME from
+Checks run on opening Cordolo, entering Launch method and during boot. New
+conflicts are reported with instructions. Cordolo never reclaims HOME from
 another launcher automatically. Even when a later takeover prevents the native
-Homebar from owning HOME, its app tile can open its settings to choose an
+Cordolo from owning HOME, its app tile can open its settings to choose an
 additional overlay. Restart also targets that fallback instance safely.
 
 An older overlay already opened by a supported Magic Mapper HOME shortcut keeps
@@ -395,25 +395,25 @@ local fixtures do not establish full hardware compatibility.
 
 ## Remote button (overlay modes)
 
-**Launcher settings → Remote → Remote button** puts Homebar on a button of your
+**Launcher settings → Remote → Remote button** puts Cordolo on a button of your
 remote besides HOME, in Input Hook or Magic Mapper, so you do not have to edit
 their files. It is there in the additional overlay and with HOME via mapper; with
-System HOME, HOME already opens Homebar.
+System HOME, HOME already opens Cordolo.
 
-1. OK on the row opens a popup: press the button that should open Homebar.
-2. Homebar shows which button it was, with its code (for example *GREEN (399)*),
+1. OK on the row opens a popup: press the button that should open Cordolo.
+2. Cordolo shows which button it was, with its code (for example *GREEN (399)*),
    and asks for one more press of the same button. Another button is not saved.
 3. The button is saved in the mapper that is running (Input Hook first), and
-   pressing it opens Homebar from then on.
+   pressing it opens Cordolo from then on.
 
 With a button saved, OK on the row offers **Change** and **Unpin**; Unpin takes
-Homebar's rule out again. One button at a time: a new one replaces the old.
+Cordolo's rule out again. One button at a time: a new one replaces the old.
 OK, the arrows, BACK, HOME and power cannot be chosen, and a button that already
-has another action in the mapper is left alone. BACK cancels while Homebar waits
+has another action in the mapper is left alone. BACK cancels while Cordolo waits
 for a press. It only works where the mapper reads the remote: Input Hook does not
 on every TV (the LG C5, for one), and a mapper that is not running gets the rule
-for when it runs (Homebar says so). Without Input Hook or Magic Mapper, Homebar
+for when it runs (Cordolo says so). Without Input Hook or Magic Mapper, Cordolo
 only shows the button's code, to set up in another mapper by hand. A button
-Magic Mapper already uses does not reach Homebar while Magic Mapper holds the
+Magic Mapper already uses does not reach Cordolo while Magic Mapper holds the
 remote.
 

@@ -4,7 +4,7 @@
   "vendor": "rawin",
   "type": "qml",
   "main": "main.qml",
-  "title": "Homebar",
+  "title": "Cordolo",
   "icon": "icon.png",
   "largeIcon": "icon.png",
   "noSplashOnLaunch": true,

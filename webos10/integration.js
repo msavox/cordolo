@@ -43,7 +43,7 @@ Integration.prototype.processList = function() {
 };
 // HOME's key: 'home' in Magic Mapper; in Input Hook 773 on the tested Magic
 // Remotes, or the code the installer was given (--home-key), which legacyKey
-// keeps in home-key. Every other Homebar rule is the extra remote button.
+// keeps in home-key. Every other Cordolo rule is the extra remote button.
 Integration.prototype.homeKey = function(kind) {
     if(kind!=='input')return 'home';
     var saved=this.read(BASE+'/home-key'), code=saved.state==='read' ? saved.text.trim() : '';
@@ -118,7 +118,7 @@ Integration.prototype.ownership = function() {
         var target=line.split(/\s+/)[1] || '', home='/usr/palm/applications/'+HOME;
         return target===home || target.indexOf(home+'/')===0 || target==='/usr/bin/com.webos.app.home';
     }) : [];
-    // webOS 6 trial: Homebar's script over LG Home's program, and nothing else.
+    // webOS 6 trial: Cordolo's script over LG Home's program, and nothing else.
     var exeOnly=homeMounts.length && homeMounts.every(function(line) {return line.split(/\s+/)[1]==='/usr/bin/com.webos.app.home';});
     if (exeOnly) {
         owner=this.same('/usr/bin/com.webos.app.home', BASE+'/home-exe') ? 'native' : 'other';
@@ -343,7 +343,7 @@ Integration.prototype.rollback = function(journal) {
     });
     this.reload(reload);
 };
-// HOME via mapper: HOME's code in Input Hook launches Homebar. Only the rule
+// HOME via mapper: HOME's code in Input Hook launches Cordolo. Only the rule
 // on the earlier HOME code is replaced; the extra remote button stays.
 Integration.prototype.legacyKey = function(key, execute) {
     if (!/^[1-9]\d{0,4}$/.test(key) || Number(key)>65535) throw error('launch_unknown');
@@ -357,7 +357,7 @@ Integration.prototype.legacyKey = function(key, execute) {
     this.atomic(BASE+'/home-key',key+'\n',420);
 };
 // The HOME code for the installer: the one kept in home-key, else (installs
-// before it was kept) 773 when that is Homebar's, else the first Homebar rule.
+// before it was kept) 773 when that is Cordolo's, else the first Cordolo rule.
 Integration.prototype.legacyHome = function() {
     var data=this.json(IH), saved=this.read(BASE+'/home-key');
     if(saved.state==='read')return this.homeKey('input');
@@ -365,7 +365,7 @@ Integration.prototype.legacyHome = function() {
     if(own(data.value,'773') && ihOwn(data.value['773']))return '773';
     return Object.keys(data.value).filter(function(k) {return ihOwn(data.value[k]);})[0] || '';
 };
-// Settings → Remote button: one button besides HOME opens Homebar. It goes
+// Settings → Remote button: one button besides HOME opens Cordolo. It goes
 // to the mapper that is running (Input Hook first), or else to the one that is
 // installed; a button with someone else's action is never taken over.
 Integration.prototype.buttonTarget = function(report) {
@@ -377,8 +377,8 @@ Integration.prototype.buttonTarget = function(report) {
     if(magic && magic.active)return magic;
     return input || magic || null;
 };
-// What Settings → Remote button shows: Homebar's extra button(s), where a new
-// one would go (none: Homebar only reads the code for the user to set it up
+// What Settings → Remote button shows: Cordolo's extra button(s), where a new
+// one would go (none: Cordolo only reads the code for the user to set it up
 // elsewhere), whether that mapper runs now, and a reason it cannot be used.
 Integration.prototype.buttons = function(report) {
     report=report || this.inspect();
@@ -397,7 +397,7 @@ Integration.prototype.buttons = function(report) {
     return {mapper:target ? target.kind : '',active:!!(target && target.active),bound:bound,blocked:blocked ? blocked.code : ''};
 };
 Integration.prototype.buttonName = function(code) { return BUTTON_NAMES[code] || ''; };
-// The mapper files with Homebar's extra button taken out (HOME stays as the
+// The mapper files with Cordolo's extra button taken out (HOME stays as the
 // launch method set it), plus the new button in target when one is given.
 // The mode switch's backup loses its extra-button entries too: restoring one
 // later would bring back a button that was changed or unpinned here.
@@ -466,7 +466,7 @@ var messages={
     launch_scan_unknown:'A running mapper could not be inspected. Use --additional-overlay or inspect Diagnose.',
     launch_rollback_changed:'A concurrent mapper edit was preserved. The recovery journal was retained for inspection.',
     launch_unsupported:'Direct system HOME requires webOS 10/11 (or the trial on 6 to 9) and qml-runner.',
-    button_reserved:'OK, the arrows, BACK, HOME and power cannot open Homebar.',
+    button_reserved:'OK, the arrows, BACK, HOME and power cannot open Cordolo.',
     button_taken:'That button already has another action in the mapper.',
     button_no_mapper:'Neither Input Hook nor Magic Mapper is installed.',
     button_unsupported:'Magic Mapper does not know that button.',

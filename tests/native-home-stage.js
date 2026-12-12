@@ -11,10 +11,10 @@ try {
     fs.mkdirSync(app);
     fs.writeFileSync(path.join(app, 'appinfo.json'), JSON.stringify({id:'org.rawin.launcher',type:'qml',main:'main.qml'}));
     fs.writeFileSync(path.join(app, 'Config.js'), 'var version = "test";\nvar exitTarget = true;\n');
-    ['main.qml','Panel.qml','FavouriteStore.qml','Strings.js','Themes.js','About.js','DeviceIcons.js','DeviceIcon.qml','input-icons','fonts','icon.png'].forEach(n => fs.writeFileSync(path.join(app,n), n));
+    ['main.qml','Panel.qml','FavouriteStore.qml','Strings.js','Themes.js','About.js','DeviceIcons.js','DeviceIcon.qml','CutBox.qml','input-icons','fonts','icon.png'].forEach(n => fs.writeFileSync(path.join(app,n), n));
     stage(app,target);
     stage(app,target); // ordinary updates must replace links safely
-    ['DeviceIcons.js','DeviceIcon.qml','input-icons'].forEach(n => assert.strictEqual(fs.readFileSync(path.join(target,n),'utf8'),n));
+    ['DeviceIcons.js','DeviceIcon.qml','CutBox.qml','input-icons'].forEach(n => assert.strictEqual(fs.readFileSync(path.join(target,n),'utf8'),n));
     const info = JSON.parse(fs.readFileSync(path.join(target,'appinfo.json')));
     assert.strictEqual(info.id,'com.webos.app.home');
     assert.strictEqual(info.nativeLifeCycleInterfaceVersion,2);

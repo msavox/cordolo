@@ -71,6 +71,7 @@ Item {
         shell.usage = s.usage || {};
         shell.updateInfo = {state: s.updateState || "idle", latest: "9.9.9", failed: "", notes: s.notes || ""};
         if (s.weather) shell.weather = s.weather;
+        shell.placePicker = false;
         shell.page = "home"; shell.selected = 0; shell.pane = 0;
         shell.editIndex = -1; shell.editSourceIndex = -1; shell.editActionIndex = -1;
         shell.page = s.page; shell.selected = s.selected || 0;
@@ -79,6 +80,11 @@ Item {
         if (s.editSource !== undefined) { shell.editSourceIndex = s.editSource; shell.selected = shell.sourceStart + s.editSource; }
         if (s.editAction !== undefined) { shell.editActionIndex = s.editAction; shell.selected = shell.actionStart + s.editAction; }
         if (s.pane) { shell.enterValues(); if (s.valueIndex !== undefined) shell.valueIndex = s.valueIndex; }
+        if (s.place) {
+            shell.placeOpen(); shell.placeQuery = s.place.query || ""; shell.placeResults = s.place.results || [];
+            shell.placeKeyIndex = s.place.key || 0; shell.placeResultIndex = s.place.result === undefined ? -1 : s.place.result;
+            shell.placeNote = s.place.note || "";
+        }
     }
     // A new app list, as the TV would send one: the glow reader runs through the icons.
     function glow() { shell.applications = shell.applications.slice(0); }
@@ -113,7 +119,7 @@ def panel(app_dir):
     (app_dir / "WebOS.js").write_text(".pragma library\nvar Key_webOS_Back = 461;\nvar Key_webOS_Yellow = 405;\nvar Key_webOS_Red = 403;\n")
     for name in ("FavouriteStore.qml", "Strings.js", "Themes.js", "About.js"):
         (app_dir / name).write_bytes((ROOT / "ui" / name).read_bytes())
-    for name in ("DeviceIcons.js", "DeviceIcon.qml"):
+    for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml"):
         (app_dir / name).write_bytes((ROOT / "ui" / name).read_bytes())
     shutil.copytree(ROOT / "ui/input-icons", app_dir / "input-icons")
     apps = []
@@ -146,6 +152,7 @@ def main():
     parser.add_argument("--size", default="1920x1080", help="the panel's size (default: 1920x1080; HD TVs: 1280x720)")
     parser.add_argument("--out", default=str(ROOT / "dist/render"), help="output directory (default: dist/render)")
     parser.add_argument("--theme", default="default", help="a theme id from ui/Themes.js")
+    parser.add_argument("--only", default="", help="scene names to draw, separated by commas (default: all)")
     args = parser.parse_args()
     w, h = (int(v) for v in args.size.split("x"))
     app = QGuiApplication(sys.argv)
@@ -242,6 +249,17 @@ def main():
             scene("home-level-inputs-first-icons", page="home", selected=1, settings=dict(theme, levelRow=True, rowOrder="inputs", inputText="icon", tv=True)),
             scene("home-level-edit-shortcut", page="home", editAction=1, favs=favs[:3], settings=dict(theme, levelRow=True)),
             scene("settings-level-row", page="settings", setting="levelRow", settings=dict(theme, levelRow=True)),
+            # The weather place typed on the TV: the letter grid, then the places found.
+            scene("place-typing", page="settings", setting="place", settings=dict(theme, weather=True), place={"query": "TOR", "key": 17}),
+            scene("place-results", page="settings", setting="place", settings=dict(theme, weather=True), place={"query": "TORINO", "key": 30, "result": 0, "results": [
+                {"name": "Torino", "detail": "Piemonte, Italia", "lat": 45.07, "lon": 7.69},
+                {"name": "Torino di Sangro", "detail": "Abruzzo, Italia", "lat": 42.19, "lon": 14.54},
+                {"name": "Torino", "detail": "Emilia-Romagna, Italia", "lat": 44.89, "lon": 11.99}]}),
+            # The big name's face in a cut theme.
+            scene("settings-title", page="settings", setting="cutTitle", pane=True, settings=dict(theme)),
+            scene("title-chakra", page="home", selected=1, favs=favs[:3], settings=dict(theme, levelRow=True, tv=True, cutTitle="chakra")),
+            scene("title-inter", page="home", selected=1, favs=favs[:3], settings=dict(theme, levelRow=True, tv=True, cutTitle="inter")),
+            scene("home-weather-left", page="home", selected=0, favs=favs[:3], settings=dict(theme, levelRow=True, tv=True, weather=True, weatherLeft=True), weather={"ok": True, "temp": 7, "apparent": 5, "code": 2, "day": True, "place": "Torino"}),
             scene("apps-size-small", page="apps", selected=3, settings=dict(theme, favSize="small")),
             scene("apps-size-medium", page="apps", selected=3, settings=dict(theme, favSize="medium")),
             scene("system-size-small", page="system", selected=1, settings=dict(theme, favSize="small")),
@@ -262,7 +280,10 @@ def main():
         scenes += [scene("weather-%d-%s" % (code, "day" if day else "night"), page="home", selected=0, weather={"ok": True, "temp": -3 + code % 30, "apparent": -5 + code % 30, "code": code, "day": day})
                    for code, day in ((0, True), (0, False), (2, True), (2, False), (3, True), (45, True), (61, True), (73, True), (95, True))]
         scenes.append(scene("weather-apparent", page="home", selected=0, settings=dict(theme, temperature="apparent"), weather={"ok": True, "temp": 18, "apparent": 23, "code": 2, "day": True}))
+        only = [n for n in args.only.split(",") if n]
         for name, spec in scenes:
+            if only and name not in only:
+                continue
             root.scene(json.dumps(spec))
             wait(700)
             target = out / ("%s-%s.png" % (args.size, name))

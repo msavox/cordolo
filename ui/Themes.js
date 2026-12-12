@@ -15,6 +15,11 @@ var themes = [
     {id: "cherry", accent: "#FF173D", base: "#F9DEDF"},
     {id: "cobalt", accent: "#1D61F3", base: "#F1F4F9"},
     {id: "indigo", accent: "#263BAA", base: "#FFF4D6"},
+    // Cut corners (shape "cut"): tiles, pills and shortcuts with the top left
+    // and bottom right corners cut at 45 degrees, in flat racing colours.
+    {id: "cut_volt", accent: "#FFD600", base: "#0B0B0C", shape: "cut"},
+    {id: "cut_ice", accent: "#63E6FF", base: "#0A1E46", shape: "cut"},
+    {id: "cut_flare", accent: "#FF4E12", base: "#F3F1E8", shape: "cut"},
     // Pure black and white for OLED screens: black shade, tiles and menu,
     // white text, focus and warnings (mono). Full dark: no coloured glow, app
     // icons in greys, the remote's colour keys as white badges. The others
@@ -157,6 +162,7 @@ function palette(id) {
     var D = light ? mix(B, "#000000", 0.88) : B;
     var scrim = mix(D, "#000000", 0.7);
     return {
+        shape: t.shape || "",
         scrim: scrim,
         surface: alpha(scrim, 0.72),
         surfaceEdge: alpha("#ffffff", 0.08),
