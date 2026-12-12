@@ -43,11 +43,16 @@ elif [ -d "$INPUTHOOK" ]; then
 else
   log 'Input Hook is not installed: HOME stays with LG'
 fi
+# System HOME: the mount starts at once and waits only for the app manager,
+# not for the helper too, so LG's Home is replaced some seconds sooner. Its
+# result is left in $MOUNTED for the preload below, which must wait for the
+# mount; otherwise it can launch the original firmware Home during a cold
+# boot instead of Homebar. takeover.sh refuses later takeovers or mapper
+# conflicts itself instead of fighting them.
+MOUNTED=/tmp/rawin-launcher-native-mount
+rm -f "$MOUNTED" /tmp/rawin-launcher-home-front
 (
-  # Native preload must wait for the manifest mount below; otherwise it can
-  # launch the original firmware Home during a cold boot instead of Homebar.
-  [ -f /var/lib/webosbrew/rawin-launcher-home/native-home ] ||
-    /bin/sh /var/lib/webosbrew/rawin-launcher-home/takeover.sh apply
+  if /bin/sh /var/lib/webosbrew/rawin-launcher-home/takeover.sh apply; then echo ok >"$MOUNTED"; else echo failed >"$MOUNTED"; fi
 ) >/dev/null 2>&1 &
 (
   n=0
@@ -58,13 +63,20 @@ fi
       # launch call takes those flags; else the plain launch (the app then
       # maps its window for a moment, which takes the spinner down).
       if [ -f /var/lib/webosbrew/rawin-launcher-home/native-home ]; then
-        # Refuse later takeovers or mapper conflicts instead of fighting them.
-        if ! node /var/lib/webosbrew/rawin-launcher-home/integration.js check ||
-           ! sh /var/lib/webosbrew/rawin-launcher-home/takeover.sh apply; then
+        w=0
+        while [ ! -s "$MOUNTED" ] && [ $w -lt 150 ]; do w=$((w + 1)); sleep 1; done
+        if [ "$(cat "$MOUNTED" 2>/dev/null)" != ok ]; then
           log 'native Home mount failed; preload skipped'
           exit 1
         fi
-        launch '{"id":"com.webos.app.home","params":{"preload":true},"keepAlive":true}' && log 'native Home preloaded'
+        # LG's Home was on screen when it was replaced (HOME pressed before
+        # this hook ran): the panel opens in its place. Otherwise it starts
+        # hidden.
+        if [ -f /tmp/rawin-launcher-home-front ] && launch '{"id":"com.webos.app.home"}'; then
+          log 'native Home opened in place of LG Home'
+        else
+          launch '{"id":"com.webos.app.home","params":{"preload":true},"keepAlive":true}' && log 'native Home preloaded'
+        fi
       elif launch '{"id":"org.rawin.launcher","params":{"preload":true},"keepAlive":true,"noSplash":true,"spinner":false}'; then
         log 'panel preloaded'
       elif launch '{"id":"org.rawin.launcher","params":{"preload":true}}'; then

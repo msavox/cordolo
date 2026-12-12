@@ -119,10 +119,14 @@ firmware update. The boot log in `diagnose.sh` shows when each step ran.
 
 System HOME is the same: Cordolo takes LG Home's place from its boot hook, so
 until a few seconds after the hooks begin, HOME opens LG's Home. On webOS 10
-and 11 that can be close to a minute after a power cut, since the app manager
-has to be up before it reads Cordolo in; on webOS 6 Cordolo replaces the Home
-program once its helper has started. From then on HOME opens Cordolo, also
-after standby.
+and 11 that can be a minute or more after a power cut, since the app manager
+has to be up before it reads Cordolo in: on a B4 with webOS 11 the hooks
+began 54 to 60 s into a boot and Cordolo was in place some 10 s later. The
+hook starts the replacement at once, without waiting for the helper. If
+LG's Home is on screen at that moment (HOME was pressed early), Cordolo opens
+in its place instead of leaving the input. On webOS 6 Cordolo replaces the
+Home program once its helper has started. From then on HOME opens Cordolo,
+also after standby.
 
 ## No weather in the chip
 

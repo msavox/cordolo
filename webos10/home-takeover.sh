@@ -53,6 +53,9 @@ mounted() {
 }
 
 luna() { luna-send -n 1 "luna://com.webos.applicationManager/$1" "$2" 2>/dev/null; }
+# Marker left by apply when Home was the app in front as it was replaced.
+FRONT=/tmp/rawin-launcher-home-front
+home_in_front() { luna getForegroundAppInfo '{}' | grep -q '"appId": *"com\.webos\.app\.home"'; }
 ok() { grep -q '"returnValue": *true'; }
 
 # sam reads one system app again after it is blocked and released; the release
@@ -138,7 +141,9 @@ case "$1" in
       log 'Glasshouse Home is on: LG Home left to it'
       exit 0
     fi
-    if [ -f "$BASE/integration.js" ]; then
+    # System HOME: the check above already refused another or unknown owner
+    # (node takes a second or more to start during a boot, so not twice).
+    if [ -f "$BASE/integration.js" ] && [ ! -f "$BASE/native-home" ]; then
       case "$(node "$BASE/integration.js" owner)" in lg|native|legacy) ;; *) log 'another or unknown Home owner; refusing takeover'; exit 1 ;; esac
     fi
     # webOS 6 and 7: the program is replaced without sam, so it is done before sam is
@@ -170,8 +175,14 @@ case "$1" in
     fi
     # The type LG's Home has (flutter on webOS 9 to 11, qml before): what restore waits for.
     mounted || [ -f "$BASE/home-type-orig" ] || luna getAppInfo '{"id":"com.webos.app.home"}' | tr -d '\n ' | sed -n 's/.*"type":"\([a-z]*\)".*/\1/p' | head -n 1 >"$BASE/home-type-orig"
+    # LG's Home on screen (a HOME pressed before this ran, after a boot): noted
+    # before the block takes it down and again before it is stopped, so the
+    # boot hook can open the panel in its place instead of leaving the input.
+    rm -f "$FRONT"
+    home_in_front && : >"$FRONT"
     mounted || mount --bind "$STAGE" "$HOMEAPP" || { log 'mount failed: LG Home kept'; exit 1; }
     if reread && home_type_is "$HOME_TYPE"; then
+      home_in_front && : >"$FRONT"
       for pid in $(lg_home_pids); do kill "$pid" 2>/dev/null; done
       log "$HOME_TYPE Homebar in LG Home place"
     else
