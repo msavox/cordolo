@@ -435,7 +435,7 @@ FocusScope {
     // is open, one lap in edgeLap ms. edgePhase is the lap's fraction (0 to 1);
     // with Animations off the lines stand still.
     property real edgePhase: 0
-    readonly property int edgeLap: 14000
+    readonly property int edgeLap: 40000
     readonly property int edgeDashes: 3
     readonly property int edgeInset: px(8)
     readonly property int edgeLength: px(150)
