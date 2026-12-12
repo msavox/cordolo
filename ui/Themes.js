@@ -164,7 +164,8 @@ function palette(id) {
     return {
         shape: t.shape || "",
         scrim: scrim,
-        surface: alpha(scrim, 0.72),
+        // The chips at the top: nearly solid in a cut theme, so they read over a bright picture.
+        surface: alpha(scrim, t.shape === "cut" ? 0.92 : 0.72),
         surfaceEdge: alpha("#ffffff", 0.08),
         divider: alpha("#ffffff", 0.2),
         chip: chip,
