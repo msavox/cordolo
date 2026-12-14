@@ -109,6 +109,8 @@
                     next.push({id: a.id, title: a.title, icon: a.icon ? shell.helper + "/" + a.icon : "", removable: a.removable === true});
                 }
                 if (!same(measures, iconMono)) iconMono = measures;
+                // Mark on open apps: the ids the app manager has running.
+                if (r.open && !same(r.open, openIds)) openIds = r.open;
                 if (same(next, applications)) return;
                 applications = next;
                 if (page === "apps") selected = Math.max(0, Math.min(selected, apps.length-1));

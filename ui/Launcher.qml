@@ -394,14 +394,24 @@ FocusScope {
     readonly property bool cut: theme.shape === "cut"
     readonly property bool greyIcons: mono && theme.colourApps !== true
     // The setting "Monochrome icons": the app icons redrawn in two tones, the
-    // tile's colour and the theme's accent, as Android's themed icons are. An
+    // colour of the tiles beside them (chip) and the theme's accent, as Android's themed icons are. An
     // app icon has no monochrome drawing of its own, so it is made from the
     // icon's lightness. "duo": dark is the tile, light the accent, whatever
     // the icon. "balanced": the icon's own ground is the tile and its drawing
     // the accent, from what the helper measured of each icon (iconMono, by app
     // id; webos10/helper/mono.js); an icon without a measure is drawn as "duo".
+    // "white": as "balanced", with the drawing in the tile's ink (white on a
+    // dark theme) instead of the accent: the theme colours only what is
+    // around the icons, the focus ring and the marks.
     readonly property string monoIcons: settings.monoIcons
     property var iconMono: ({})
+    // The setting "Mark on open apps": the tile of an app that is running
+    // carries a mark in the accent, a corner ("corner": on a cut theme it sits
+    // in the tile's cut corner, otherwise it is a wedge in the tile's corner)
+    // or a short bar under the tile ("bar"). openIds: the ids the app manager
+    // reports as running, read with the app list each time the panel opens.
+    readonly property string openMark: settings.openMark
+    property var openIds: []
     readonly property bool whiteKeys: mono && theme.colourKeys !== true
     // The setting "Shade behind Homebar" off leaves the picture as it is, in
     // any theme: no shade under the row and no glow.
@@ -411,7 +421,7 @@ FocusScope {
     // The drawings on tiles that are not app icons (the shortcuts and System
     // tiles, an input's icon, TV): the tile's ink, or the accent while the
     // setting "Monochrome icons" is on, so they match the app icons.
-    readonly property string glyphInk: monoIcons !== "off" ? theme.ring : theme.ink
+    readonly property string glyphInk: monoIcons === "duo" || monoIcons === "balanced" ? theme.ring : theme.ink
     readonly property string ink2: theme.ink2
     readonly property string ink3: theme.ink3
     readonly property string surface: theme.surface   // chips over the picture (status)
@@ -784,7 +794,7 @@ FocusScope {
         var weather = s.weather !== false;
         var groups = [
             {title: "grp_about", keys: ["about"]},
-            {title: "grp_look", keys: ["lang", "theme"].concat(cut ? ["cutTitle"] : [], ["shade", "size", "favSize", "levelRow", "monoIcons", "motion"])},
+            {title: "grp_look", keys: ["lang", "theme"].concat(cut ? ["cutTitle"] : [], ["shade", "size", "favSize", "levelRow", "monoIcons", "openMark", "motion"])},
             // Live TV is switched with the inputs, so the row stays one list.
             {title: "grp_home", keys: ["rowOrder", "sources", "homeShortcuts"].concat(s.homeCloseApps === true && memory ? ["closeAppsMode"] : [])},
             {title: "grp_inputs", keys: ["inputText"].concat(s.title !== false ? ["inputHeading"] : []).concat(["inputOverflow"])},
@@ -821,7 +831,7 @@ FocusScope {
                      restore: "set_restore", update: "set_update", beta: "set_beta",
                      place: "set_place", units: "set_units", temperature: "set_temperature", about: "set_about", hints: "set_hints",
                      mode: "set_mode", timeout: "set_timeout", restart: "set_restart_homebar",
-                     sources: "set_sources", inputText: "set_input_text", inputHeading: "set_input_heading", inputOverflow: "set_input_overflow", homeShortcuts: "set_home_shortcuts", rowOrder: "set_row_order", favSize: "set_fav_size", levelRow: "set_level_row", monoIcons: "set_mono_icons", cutTitle: "set_cut_title", weatherLeft: "set_weather_left",
+                     sources: "set_sources", inputText: "set_input_text", inputHeading: "set_input_heading", inputOverflow: "set_input_overflow", homeShortcuts: "set_home_shortcuts", rowOrder: "set_row_order", favSize: "set_fav_size", levelRow: "set_level_row", monoIcons: "set_mono_icons", openMark: "set_open_mark", cutTitle: "set_cut_title", weatherLeft: "set_weather_left",
                      closeAppsMode: "set_close_apps_mode", button: "set_button",
                      topBar: "set_topbar"};
         var item = {key: key, title: t(names[key]), action: "setting", value: ""};
@@ -897,8 +907,10 @@ FocusScope {
         } else if (key === "cutTitle") {
             // Faces' own names: not translated.
             list = [{id: "michroma", title: "Michroma"}, {id: "chakra", title: "Chakra Petch"}, {id: "inter", title: "Inter"}];
+        } else if (key === "openMark") {
+            list = [{id: "corner", title: t("val_open_corner")}, {id: "bar", title: t("val_open_bar")}, {id: "off", title: t("val_off")}];
         } else if (key === "monoIcons") {
-            list = [{id: "off", title: t("val_off")}, {id: "duo", title: t("val_mono_duo")}, {id: "balanced", title: t("val_mono_balanced")}];
+            list = [{id: "off", title: t("val_off")}, {id: "duo", title: t("val_mono_duo")}, {id: "balanced", title: t("val_mono_balanced")}, {id: "white", title: t("val_mono_white")}];
         } else if (key === "favSize") {
             list = [{id: "large", title: t("val_fav_size_large")}, {id: "medium", title: t("val_fav_size_medium")}, {id: "small", title: t("val_fav_size_small")}];
         } else if (key === "rowOrder") {
@@ -1061,7 +1073,9 @@ FocusScope {
             // Off unless chosen: the row as it was before the setting.
             levelRow: s.levelRow === true,
             // Off unless chosen: the icons in their own colours.
-            monoIcons: ["duo", "balanced"].indexOf(s.monoIcons) >= 0 ? s.monoIcons : "off",
+            monoIcons: ["duo", "balanced", "white"].indexOf(s.monoIcons) >= 0 ? s.monoIcons : "off",
+            // The corner unless chosen otherwise.
+            openMark: ["bar", "off"].indexOf(s.openMark) >= 0 ? s.openMark : "corner",
             cutTitle: ["michroma", "chakra", "inter"].indexOf(s.cutTitle) >= 0 ? s.cutTitle : "michroma",
             weatherLeft: s.weatherLeft === true,
             inputIcons: DeviceIcons.assignments(s.inputIcons),
@@ -2419,12 +2433,25 @@ FocusScope {
         onCallFailure: closeAppsService.next()
         onError: closeAppsService.next()
     }
+    // Mark on open apps: what is running, asked with the app list.
+    Service {
+        id: openService
+        appId: "com.webos.app.home"
+        service: "com.webos.applicationManager"
+        method: "running"
+        onCallSuccess: {
+            var ids = [], list = response.running || [];
+            for (var i=0; i<list.length; i++) if (ids.indexOf(list[i].id) < 0) ids.push(list[i].id);
+            if (!same(ids, openIds)) openIds = ids;
+        }
+    }
     Service {
         id: catalog
         appId: "com.webos.app.home"
         service: "com.webos.applicationManager"
         method: "listLaunchPoints"
         onCallSuccess: {
+            openService.callService({});
             if (!response.launchPoints) return;
             var next = [], seen = {};
             for (var i=0; i<response.launchPoints.length; i++) {
@@ -2913,6 +2940,8 @@ FocusScope {
                 readonly property bool editing: shell.page === "home" && shell.editIndex >= 0 && shell.editIndex === navIndex - shell.favStart
                 readonly property bool starred: shell.page === "apps" && entry !== undefined && shell.favouriteKeys.indexOf(entry.id) >= 0
                 readonly property bool hidden: shell.page === "apps" && entry !== undefined && shell.hiddenIds.indexOf(entry.id) >= 0
+                // Running, by the app manager: marked as the setting says.
+                readonly property bool open: shell.openMark !== "off" && entry !== undefined && entry !== null && shell.openIds.indexOf(entry.id) >= 0
                 width: size; height: size
                 z: chosen ? 2 : 0
                 opacity: hidden ? 0.45 : 1
@@ -2959,9 +2988,11 @@ FocusScope {
                     sourceComponent: ShaderEffect {
                         // The icon as the tile shows it (cropped to the square).
                         property variant source: ShaderEffectSource { sourceItem: icon; hideSource: false; smooth: true }
-                        property color ground: shell.theme.tile
-                        property color ink: shell.theme.ring
-                        readonly property var measure: shell.monoIcons === "balanced" && cell.entry ? shell.iconMono[cell.entry.id] : undefined
+                        // The ground is the colour of the shortcut and input
+                        // tiles next to the icons (lighter than an app tile's).
+                        property color ground: shell.chip
+                        property color ink: shell.monoIcons === "white" ? shell.theme.ink : shell.theme.ring
+                        readonly property var measure: shell.monoIcons !== "duo" && cell.entry ? shell.iconMono[cell.entry.id] : undefined
                         property real mode: !measure ? 0 : measure.solid ? 1 : measure.flat ? 3 : 2
                         property real a0: !measure ? 0 : measure.solid ? measure.g : measure.lo
                         property real a1: !measure ? 1 : measure.solid ? measure.top : measure.hi
@@ -2989,6 +3020,51 @@ FocusScope {
                     }
                 }
                 OpacityMask { anchors.fill: parent; source: tint.item ? tint.item : shell.greyIcons && grey.item ? grey.item : icon; maskSource: shell.cut ? cutCorners : corners; visible: icon.status === Image.Ready }
+                // An open app's mark, the corner: on a cut theme a triangle
+                // in the tile's cut corner (outside the icon; beyond the ring
+                // while focused), otherwise a wedge in the tile's own corner,
+                // rounded as the tile is.
+                Loader {
+                    active: cell.open && shell.openMark === "corner"
+                    readonly property int out: shell.cut && cell.chosen ? shell.px(8) : 0
+                    anchors.right: parent.right; anchors.bottom: parent.bottom
+                    anchors.rightMargin: -out; anchors.bottomMargin: -out
+                    width: Math.round(cell.size*(shell.cut ? 0.19 : 0.25)); height: width
+                    sourceComponent: Canvas {
+                        objectName: "openCorner"
+                        property color fill: shell.theme.ring
+                        property int r: shell.cut ? 0 : cell.corner
+                        onFillChanged: requestPaint()
+                        onRChanged: requestPaint()
+                        onWidthChanged: requestPaint()
+                        onPaint: {
+                            var c = getContext("2d"), w = width, h = height;
+                            c.reset();
+                            c.fillStyle = fill;
+                            c.beginPath(); c.moveTo(w, 0); c.lineTo(w, h); c.lineTo(0, h); c.closePath(); c.fill();
+                            if (r > 0) {
+                                // Keep what lies inside the tile's rounded corner.
+                                c.globalCompositeOperation = "destination-in";
+                                c.beginPath(); c.moveTo(0, -r); c.lineTo(w, -r); c.lineTo(w, h - r);
+                                c.arc(w - r, h - r, r, 0, Math.PI/2, false);
+                                c.lineTo(0, h); c.closePath(); c.fill();
+                            }
+                        }
+                    }
+                }
+                // The bar: under the tile, clear of the focus ring; slanted on a cut theme.
+                Loader {
+                    active: cell.open && shell.openMark === "bar"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.bottom; anchors.topMargin: Math.round(cell.size*0.06) + (cell.chosen ? shell.px(8) : 0)
+                    width: Math.round(cell.size*0.29); height: Math.max(shell.px(3), Math.round(cell.size*0.04))
+                    sourceComponent: Rectangle {
+                        id: openBar
+                        objectName: "openBar"
+                        color: shell.theme.ring; radius: shell.cut ? 0 : height/2; antialiasing: true
+                        transform: Matrix4x4 { matrix: shell.cut ? Qt.matrix4x4(1, -1, 0, openBar.height, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) : Qt.matrix4x4() }
+                    }
+                }
                 // Edit handles sit on the tile edges, inside the gap to the neighbours.
                 // Beside a large tile; above a small one (inputs first), where
                 // they would cover most of the icon, as with a shortcut.

@@ -119,8 +119,13 @@ function monoFor(icon) {
 }
 
 async function inventory() {
-  const r = await luna('luna://com.webos.applicationManager/listLaunchPoints', {});
+  // open: the ids the app manager has running, for the panel's mark on open apps.
+  const [r, running] = await Promise.all([
+    luna('luna://com.webos.applicationManager/listLaunchPoints', {}),
+    luna('luna://com.webos.applicationManager/running', {}),
+  ]);
   if (!r.launchPoints) return { returnValue: false, errorText: r.errorText || 'listLaunchPoints failed' };
+  const open = Array.isArray(running.running) ? Array.from(new Set(running.running.map((a) => a.id))) : [];
   const seen = new Set();
   const apps = [];
   for (const p of r.launchPoints) {
@@ -131,7 +136,7 @@ async function inventory() {
     apps.push({ id: p.id, title: p.title || p.id, icon: icon, mono: monoFor(icon),
                 removable: p.removable === true && p.systemApp !== true });
   }
-  return { returnValue: true, apps };
+  return { returnValue: true, apps, open };
 }
 
 // Free up memory: closes the apps running in the background, those a user
