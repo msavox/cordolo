@@ -125,7 +125,7 @@ mkdir -p "$BASE/app"
 cp "$HERE"/home-stub/* "$BASE/app/"
 cp "$UI/icon.png" "$BASE/app/icon.png"
 cp "$HERE/home-takeover.sh" "$BASE/takeover.sh"
-cp "$HERE/native-home.sh" "$HERE/native-stage.js" "$HERE/native-trial.sh" "$HERE/mode-switch.sh" "$HERE/integration.js" "$BASE/"
+cp "$HERE/native-home.sh" "$HERE/native-stage.js" "$HERE/native-trial.sh" "$HERE/mode-switch.sh" "$HERE/early-home.sh" "$HERE/integration.js" "$BASE/"
 cp "$HERE/uninstall.sh" "$BASE/uninstall.sh"
 cp "$HERE/../update.sh" "$HERE/../diagnose.sh" "$HERE/../VERSION" "$BASE/"
 # The probe (which variant fits) next to diagnose.sh, with the patch it checks with.

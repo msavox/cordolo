@@ -174,6 +174,11 @@ if [ "$mode" = native ]; then
 elif [ -f "$BASE/additional-overlay" ] && [ ! -f "$BASE/native-home" ]; then
     exit 0
 fi
+if [ "$mode" = overlay ] && [ -f "$BASE/native-home" ] && [ -f "$BASE/early-home.sh" ] && sh "$BASE/early-home.sh" active; then
+    log 'overlay: refused, early Home is on'
+    # The helper reads the code at the end for the panel's message.
+    echo 'Early Home is on. Run early-home.sh disable, restart the TV, then try again. launch_early_home' >&2; exit 1
+fi
 mkdir "$TX"
 echo "$$" >"$TX/pid"
 if [ -f "$BASE/native-home" ]; then echo com.webos.app.home; else echo org.rawin.launcher; fi >"$TX/app"

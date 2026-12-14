@@ -46,20 +46,42 @@
             });
         }
     }
-    // The helper can be a moment behind the panel: a HOME in the second
-    // between Input Hook and the helper coming up after a boot, or an update
-    // replacing the helper. A failed app list is asked for again every 1.5 s,
-    // up to ten times in a row, while the panel is up.
+    // The helper can be behind the panel: a HOME in the second between Input
+    // Hook and the helper coming up after a boot, an update replacing the
+    // helper, or, with early Home, a HOME in the first minute of a boot, before
+    // the boot hooks have started anything. A failed app list is asked for
+    // again every 1.5 s, up to forty times in a row (a minute), while the panel
+    // is up.
     Timer {
         id: helperRetry
         interval: 1500
-        property int left: 10
+        readonly property int tries: 40
+        property int left: tries
         onTriggered: if (shell.foreground) { catalog.callService({}); loadInputs(); }
     }
+    // What was asked once at start (the language, the launch method) got no
+    // answer if the helper was not there yet: asked again when it answers.
+    property bool helperMissed: false
     function helperMissing() {
+        helperMissed = true;
+        kickHelper();
         if (helperRetry.running || helperRetry.left <= 0) return;
         helperRetry.left--;
         helperRetry.restart();
+    }
+    // The helper is a Luna service: the hub starts it at the first call to it,
+    // which is the boot hook's some 60 s into a boot. As System HOME the panel
+    // runs under LG Home's id, which the hub answers, so it makes that call
+    // itself when the helper does not answer. The Luna element is made here,
+    // not declared: where it or its module is missing, only this is lost.
+    property var helperKick: null
+    function kickHelper() {
+        if (Config.nativeHome !== true) return;
+        try {
+            if (!helperKick)
+                helperKick = Qt.createQmlObject('import WebOSServices 1.0; Service { appId: "com.webos.app.home"; service: "org.rawin.launcher.service"; method: "ping" }', shell, "helperKick");
+            helperKick.callService({});
+        } catch (e) {}
     }
     // Closing the apps in the background (not the one on screen): the helper's /close-apps.
     QtObject {
@@ -75,7 +97,8 @@
         id: catalog
         function callService(p) {
             shell.http("/apps", function(r) {
-                helperRetry.left = 10;
+                helperRetry.left = helperRetry.tries;
+                if (helperMissed) { helperMissed = false; localeService.callService({}); loadInputs(); }
                 if (!r.apps) return;
                 var next = [];
                 for (var i=0; i<r.apps.length; i++) {

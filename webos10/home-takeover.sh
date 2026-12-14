@@ -53,6 +53,9 @@ mounted() {
 }
 
 luna() { luna-send -n 1 "luna://com.webos.applicationManager/$1" "$2" 2>/dev/null; }
+# Early Home (early-home.sh): the app manager started with Cordolo's copy as
+# Home and will not read Home again before the TV restarts without the copy.
+early_active() { [ -f "$BASE/early-home.sh" ] && sh "$BASE/early-home.sh" active; }
 # Marker left by apply when Home was the app in front as it was replaced.
 FRONT=/tmp/rawin-launcher-home-front
 home_in_front() { luna getForegroundAppInfo '{}' | grep -q '"appId": *"com\.webos\.app\.home"'; }
@@ -181,6 +184,14 @@ case "$1" in
     rm -f "$FRONT"
     home_in_front && : >"$FRONT"
     mounted || mount --bind "$STAGE" "$HOMEAPP" || { log 'mount failed: LG Home kept'; exit 1; }
+    # Early Home: the app manager has had the host since it started (nothing
+    # to read again, and it would refuse). The mount stays, as the mark the
+    # helper and the other scripts know Cordolo's Home by.
+    if [ -f "$BASE/native-home" ] && early_active; then
+      rm -f "$FRONT"
+      log 'qml Homebar is Home since the start (early Home)'
+      exit 0
+    fi
     if reread && home_type_is "$HOME_TYPE"; then
       home_in_front && : >"$FRONT"
       for pid in $(lg_home_pids); do kill "$pid" 2>/dev/null; done
@@ -195,6 +206,11 @@ case "$1" in
   restore)
     # Never close or reread a Home instance owned by a different launcher.
     mounted || exit 0
+    if early_active; then
+      log 'early Home is on: LG Home cannot be given back before a restart'
+      echo 'Early Home is on. Run early-home.sh disable, restart the TV, then try again.' >&2
+      exit 1
+    fi
     if [ -n "$EXE_MODE" ]; then
       # Stopped before and after the unmount: sam may start the script again
       # in between (it preloads Home), and only LG's program may remain.

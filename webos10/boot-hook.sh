@@ -24,6 +24,12 @@ if [ -d /var/lib/webosbrew/rawin-launcher-home/mode-switch-lock ]; then
   sh /var/lib/webosbrew/rawin-launcher-home/mode-switch.sh settle || exit 1
 fi
 LOG=/tmp/rawin-launcher-boot.log
+# Early Home (early-home.sh): bring its copy up to date, or remove one that
+# was turned off; it notes in the boot log whether Home was Cordolo's from
+# the start.
+if [ -f /var/lib/webosbrew/rawin-launcher-home/early-home.sh ]; then
+  sh /var/lib/webosbrew/rawin-launcher-home/early-home.sh boot
+fi
 INPUTHOOK=/media/developer/apps/usr/palm/services/org.webosbrew.inputhook.service
 log() { logger -t rawin-launcher "$1"; echo "$(cut -d' ' -f1 /proc/uptime)s $1" >>"$LOG"; }
 launch() { luna-send -n 1 luna://com.webos.applicationManager/launch "$1" 2>/dev/null | grep -q '"returnValue": *true'; }

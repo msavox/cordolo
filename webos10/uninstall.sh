@@ -5,6 +5,15 @@ BASE=/var/lib/webosbrew/rawin-launcher-home
 KEYS=/home/root/.config/lginputhook/keybinds.json
 
 if [ -d "$BASE/mode-switch-lock" ]; then sh "$BASE/mode-switch.sh" settle || exit 1; fi
+# Early Home: the app manager started with Cordolo's copy as Home and reads
+# Home again only at its next start. The copy is turned off here; LG's Home
+# is there to give back after a restart, so nothing else is removed yet.
+if [ -f "$BASE/early-home.sh" ]; then
+    sh "$BASE/early-home.sh" disable >/dev/null 2>&1 || true
+    if sh "$BASE/early-home.sh" active; then
+        echo 'Early Home was on and is now off. Restart the TV and run the uninstall again.' >&2; exit 1
+    fi
+fi
 # Remove only our rules in both mappers before removing the application. An
 # unknown active mapper needs manual cleanup rather than a dead HOME shortcut.
 if [ -f "$BASE/integration.js" ]; then

@@ -110,6 +110,13 @@ function homePass(value, kind, settings) {
     return exclusive && list.length===1 && object(list[0]) &&
         list[0].function==='press_button' && object(list[0].inputs) && list[0].inputs.button==='home';
 }
+// Early Home (early-home.sh): turned on, with its copy in the folder of
+// updated built-in apps.
+Integration.prototype.earlyHome = function() {
+    var copy='/media/system/apps/usr/palm/applications/'+HOME;
+    try { this.fs.statSync(BASE+'/early-home'); this.fs.statSync(copy+'/cordolo-early-home'); this.fs.statSync(copy+'/appinfo.json'); return true; }
+    catch (e) { return false; }
+};
 Integration.prototype.ownership = function() {
     var mounts=this.read('/proc/mounts'), glass=this.json('/var/lib/tvweb/home.json'), owner='lg';
     if (mounts.state !== 'read' || glass.state === 'unknown') owner='unknown';
@@ -214,7 +221,9 @@ Integration.prototype.inspect = function() {
     var homeOwn=files.some(function(f) { return f.changes.some(function(c) {return c.key===self.homeKey(f.kind);}); });
     if (current==='overlay' && (!companionMapped || homeOwn)) issue('launch_button_setup','',false);
     if (current==='native' && cleanup) issue('launch_mapping_returned','',false);
-    if (current==='native' && owner==='lg') issue('launch_home_missing','',false);
+    // With early Home the app manager has Cordolo as Home from its copy before
+    // the boot hook mounts anything: nothing is missing in that first minute.
+    if (current==='native' && owner==='lg' && !this.earlyHome()) issue('launch_home_missing','',false);
     var result=this.json(BASE+'/mode-result.json');
     if (result.state==='read' && result.value.restoreSkipped) { restoreSkipped=true; issue('launch_restore_skipped','',false); }
     var fingerprint=crypto.createHash('sha256').update(JSON.stringify([current,owner,homeMounts,glass.text || glass.state,signatures,

@@ -108,4 +108,10 @@ check(f=>{f.put(IH,{'773':ihLaunch,'399':ihLaunch});f.put('/tmp/inputhook','');f
  f.integration.restore('overlay',BASE+'/restore2');assert(!f.json(IH)['399'],'unpinned stays unpinned');
  f.integration.bindButton(400);f.integration.restore('overlay',BASE+'/restore3');assert(!f.json(IH)['399']&&f.json(IH)['400'],'one button after a change');});
 check(f=>{f.put(IH,{});const r=f.integration.bindButton(399);assert.strictEqual(r.active,false,'Input Hook not running is reported');});
+// System HOME configured and nothing mounted: reported as missing, unless early
+// Home's copy is there (the app manager has had Cordolo as Home since its start).
+check(f=>{f.put(BASE+'/native-home','');assert(f.integration.inspect().issues.some(i=>i.code==='launch_home_missing'));
+ const copy='/media/system/apps/usr/palm/applications/com.webos.app.home';
+ f.put(BASE+'/early-home','');f.put(copy+'/cordolo-early-home','');assert(f.integration.inspect().issues.some(i=>i.code==='launch_home_missing'),'a copy without its manifest is off');
+ f.put(copy+'/appinfo.json',{id:'com.webos.app.home'});assert(!f.integration.inspect().issues.some(i=>i.code==='launch_home_missing'));});
 console.log('PASS',count,'integration cases: schema-aware cleanup, preservation, conditional lists, reload, rollback, changed config, remote button');

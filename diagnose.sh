@@ -79,6 +79,7 @@ or_note() { out=$("$@" 2>/dev/null); if [ -n "$out" ]; then echo "$out"; else ec
         fi
     fi
     [ -f "$OVERLAY_BASE/takeover.sh" ] && sh "$OVERLAY_BASE/takeover.sh" status
+    [ -f "$OVERLAY_BASE/early-home.sh" ] && sh "$OVERLAY_BASE/early-home.sh" status
     grep -F com.webos.app.home /proc/mounts
 
     section "Helper (overlay)"

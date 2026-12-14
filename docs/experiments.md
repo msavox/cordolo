@@ -60,6 +60,55 @@ uninstall (the copy has to be removed, and the TV rebooted, before LG's
 Home is back) and watching over LG's store and firmware updates. A TV
 that tried it keeps the copy until `home-override.sh remove` and a reboot.
 
+## Early Home: System HOME from the first second (webOS 11)
+
+With System HOME the staged host is mounted in LG Home's place by the boot
+hook, and the Homebrew Channel starts the hooks late: on an LG B4 with webOS
+11.2 its start script ran 55 s into a boot (it is started by an Activity
+Manager activity, when the boot is done) and Cordolo had Home at 65 to 69 s. A
+HOME before that opened LG's Home.
+
+`early-home.sh` puts a copy of the staged host, as `com.webos.app.home`
+version 99.0.0, into `/media/system/apps/usr/palm/applications/`. That is the
+folder the app manager lists as `system_updatable` in
+`/etc/palm/sam-conf.json`, where LG's own updates of built-in apps are, and
+the app manager takes the higher version of an app as it starts. The copy is
+a manifest and links to the installed files, so it follows updates.
+
+```sh
+sh /var/lib/webosbrew/rawin-launcher-home/early-home.sh enable    # then restart the TV
+sh /var/lib/webosbrew/rawin-launcher-home/early-home.sh status
+sh /var/lib/webosbrew/rawin-launcher-home/early-home.sh disable   # then restart the TV
+```
+
+Result, B4 (OLED55B46LA, webOS 11.2.0): **works**. The app manager reads Home
+from the copy from its start (`folderPath` in `/media/system/apps`, version
+99.0.0, type qml); a HOME 40 s into a boot opened Cordolo. The store apps
+area of the experiment above, `/media/cryptofs/apps`, is ignored for Home on
+webOS 11.2: after a restart Home was still LG's (flutter, 2.0.0).
+
+What comes with it:
+
+- **The helper starts with the boot hooks**, so a panel opened before them
+  had no apps. The panel now calls the helper's Luna service itself when it
+  does not answer (as System HOME it runs under LG Home's id, which the hub
+  answers) and asks for the list for a minute instead of 15 s.
+- **The app manager reads that folder at its start only**, and while it has
+  the copy it refuses to read Home again (`blockSystemApp`: *this app is not
+  system app*). Turning early Home on or off counts from the next restart,
+  and LG's Home cannot be given back before that: the launch method cannot
+  change and the uninstall stops, each saying so, until `disable` and a
+  restart. Removing the files under a running app manager, or asking the
+  installer to remove the package, leaves the TV without any Home until it
+  restarts; `disable` only sets the manifest aside and the boot hook removes
+  the rest.
+- **Seen once:** on the first restart after the copy was put there by hand,
+  launching Home failed with *Failed to identify a proper DRM file* and HOME
+  did nothing. It did not come back in the restarts after it. If it does,
+  `disable` and a restart give the old behaviour.
+
+Not turned on by the installer; one TV has tried it.
+
 ## Direct system Home
 
 Now part of the release (see [How it works](how-it-works.md#system-home-webos-10-and-11)

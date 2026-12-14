@@ -53,6 +53,13 @@ copy_store() {
         cp -p "$src/$DB.$suffix" "$dst/$DB.$suffix"
     done
 }
+# Early Home (early-home.sh): while the app manager has Home from the copy,
+# LG's Home cannot be given back; said before anything is stopped.
+early_guard() {
+    if [ -f "$BASE/native-home" ] && [ -f "$BASE/early-home.sh" ] && sh "$BASE/early-home.sh" active; then
+        echo 'Early Home is on. Run early-home.sh disable, restart the TV, then try again.' >&2; exit 1
+    fi
+}
 case "${1:-status}" in
   check-owner) node "$INTEGRATION" check ;;
   enable) exec sh "$BASE/mode-switch.sh" native ;;
@@ -75,6 +82,8 @@ case "${1:-status}" in
     fi
     node "$BASE/native-stage.js" "$APP" "$BASE/native-app"
     touch "$BASE/native-home"
+    # Early Home's copy links to the files just staged; its manifest is its own.
+    if [ -f "$BASE/early-home" ] && [ -f "$BASE/early-home.sh" ]; then sh "$BASE/early-home.sh" boot || true; fi
     if ! sh "$BASE/takeover.sh" apply; then
       sh "$BASE/takeover.sh" restore || true
       rm -f "$BASE/native-home"
@@ -94,6 +103,7 @@ case "${1:-status}" in
     exit "$launched"
     ;;
   release)
+    early_guard
     if [ -f "$BASE/native-home" ]; then
       if [ "$(node "$INTEGRATION" owner)" = native ]; then
         stop_panels
@@ -106,6 +116,7 @@ case "${1:-status}" in
     fi
     ;;
   disable)
+    early_guard
     if [ -f "$BASE/native-home" ]; then
       case "$(node "$INTEGRATION" owner)" in lg|native|legacy) ;; *) echo 'Another or unknown launcher owns Home; disable refused' >&2; exit 1 ;; esac
     fi

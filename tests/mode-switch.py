@@ -21,7 +21,7 @@ class TV:
   for id,value in [('org.rawin.launcher','app-data'),('com.webos.app.home','old-home-data')]:
    for suffix in ['sqlite','ini','sqlite-wal','sqlite-shm']:self.put(STORE+'/'+id+'/QML/OfflineStorage/Databases/'+DB+'.'+suffix,value+'-'+suffix)
   if mapper:self.put(KEYS,json.dumps({'773':{'action':'launch','id':'org.rawin.launcher'},'1042':{'action':'launch','id':'other.app'},'500':{'action':'launch','id':'org.rawin.launcher'}}))
-  for src,dst in [('mode-switch.sh','mode-switch.sh'),('native-home.sh','native-home.sh'),('native-trial.sh','native-trial.sh'),('home-takeover.sh','takeover.sh'),('integration.js','integration.js'),('uninstall.sh','uninstall.sh')]:
+  for src,dst in [('mode-switch.sh','mode-switch.sh'),('native-home.sh','native-home.sh'),('native-trial.sh','native-trial.sh'),('home-takeover.sh','takeover.sh'),('integration.js','integration.js'),('uninstall.sh','uninstall.sh'),('early-home.sh','early-home.sh')]:
    s=(ROOT/'webos10'/src).read_text()
    s=re.sub(r'(?<![\w/])(?:/var/lib/|/media/developer/|/usr/palm/|/usr/bin/qml-runner|/usr/bin/com.webos.app.home|/home/root/|/etc/starfish-release|/etc/palm/|/proc/|/tmp/)',lambda m:str(self.root)+m[0],s)
    s=s.replace("readdirSync('/proc')", "readdirSync('"+str(self.root)+"/proc')")
@@ -288,7 +288,7 @@ def test():
    (bundle/'ui/icon.png').write_text('icon')
    for name in ['update.sh','diagnose.sh','VERSION','probe.sh']:(bundle/name).write_text('test')
    (bundle/'webos4').mkdir();(bundle/'webos4/patch-home.js').write_text('test')
-   for name in ['native-home.sh','native-stage.js','native-trial.sh','mode-switch.sh','integration.js','uninstall.sh']:
+   for name in ['native-home.sh','native-stage.js','native-trial.sh','mode-switch.sh','early-home.sh','integration.js','uninstall.sh']:
     source=t.p(BASE+'/'+name)
     if source.exists():shutil.copyfile(source,bundle/'webos10'/name)
     else:(bundle/'webos10'/name).write_text('exit 0')

@@ -117,6 +117,9 @@ moment later, and the TV goes back to the input. A TV woken from standby
 does not boot, so this is only seen after a power cut, a `reboot` or a
 firmware update. The boot log in `diagnose.sh` shows when each step ran.
 
+With System HOME on webOS 11 there is a way to have Cordolo as Home from the
+start of a boot, tried on one TV: [Early Home](experiments.md#early-home-system-home-from-the-first-second-webos-11).
+
 System HOME is the same: Cordolo takes LG Home's place from its boot hook, so
 until a few seconds after the hooks begin, HOME opens LG's Home. On webOS 10
 and 11 that can be a minute or more after a power cut, since the app manager

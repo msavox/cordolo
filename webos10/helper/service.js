@@ -43,8 +43,21 @@ function sameFile(a, b) {
 // Whether Homebar stands in LG Home's place: Home's folder is the staged host
 // (stage: native-app or app), or, for System HOME on webOS 6 (home-takeover.sh),
 // LG Home's program is Homebar's script and the folder stays LG's.
+// With early Home (early-home.sh) the app manager has had the staged host as
+// Home since it started, from its copy: Home is ours before the boot hook has
+// mounted anything.
+const EARLY_HOME = '/media/system/apps/usr/palm/applications/com.webos.app.home';
+function earlyHome() {
+  try {
+    fs.statSync('/var/lib/webosbrew/rawin-launcher-home/early-home');
+    fs.statSync(EARLY_HOME + '/cordolo-early-home');
+    fs.statSync(EARLY_HOME + '/appinfo.json');
+    return true;
+  } catch (e) { return false; }
+}
 function homeIsOurs(stage) {
   return sameFile('/usr/palm/applications/com.webos.app.home', '/var/lib/webosbrew/rawin-launcher-home/' + stage) ||
+         (stage === 'native-app' && nativeHome() && earlyHome()) ||
          (nativeHome() && sameFile('/usr/bin/com.webos.app.home', '/var/lib/webosbrew/rawin-launcher-home/home-exe'));
 }
 function nativeHomeMounted() {
