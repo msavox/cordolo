@@ -2954,8 +2954,20 @@ FocusScope {
                 Rectangle { visible: cell.chosen && !shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(8); height: width; radius: cell.corner+shell.px(4); color: shell.theme.gap }
                 CutBox { visible: cell.chosen && shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(16); height: width; color: cell.editing ? shell.warning : shell.theme.ring; scale: 1 + 0.16*(1 - shell.cutEase(shell.cutPulse/0.45)); opacity: shell.cutEase(shell.cutPulse/0.3) }
                 CutBox { visible: cell.chosen && shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(8); height: width; color: shell.theme.gap }
-                Rectangle { visible: !shell.cut; anchors.fill: parent; radius: cell.corner; color: shell.theme.tile }
-                CutBox { visible: shell.cut; anchors.fill: parent; color: shell.theme.tile }
+                // Monochrome icons: the tile is drawn as the shortcut and input
+                // tiles are, their colour with their outline (none while
+                // focused, as theirs), and the icon sits inside the outline.
+                readonly property int outline: shell.monoIcons !== "off" && !chosen ? (shell.cut ? shell.px(2) : 1) : 0
+                Rectangle {
+                    visible: !shell.cut; anchors.fill: parent; radius: cell.corner
+                    color: shell.monoIcons === "off" ? shell.theme.tile : cell.chosen ? shell.theme.focus : shell.chip
+                    border.width: cell.outline; border.color: shell.chipEdge
+                }
+                CutBox {
+                    visible: shell.cut; anchors.fill: parent
+                    color: shell.monoIcons === "off" ? shell.theme.tile : cell.chosen ? shell.theme.focus : shell.chip
+                    edge: cell.outline; edgeColor: shell.chipEdge
+                }
                 Text {
                     visible: icon.status !== Image.Ready
                     anchors.centerIn: parent; text: cell.entry && cell.entry.title ? cell.entry.title.charAt(0) : ""
@@ -2990,8 +3002,10 @@ FocusScope {
                         property variant source: ShaderEffectSource { sourceItem: icon; hideSource: false; smooth: true }
                         // The ground is the colour of the shortcut and input
                         // tiles next to the icons (lighter than an app tile's).
-                        property color ground: shell.chip
-                        property color ink: shell.monoIcons === "white" ? shell.theme.ink : shell.theme.ring
+                        // Focused, the tile turns over as those tiles do:
+                        // the focus colour, with the drawing in the ink on it.
+                        property color ground: cell.chosen ? shell.theme.focus : shell.chip
+                        property color ink: cell.chosen ? shell.theme.onFocus : shell.monoIcons === "white" ? shell.theme.ink : shell.theme.ring
                         readonly property var measure: shell.monoIcons !== "duo" && cell.entry ? shell.iconMono[cell.entry.id] : undefined
                         property real mode: !measure ? 0 : measure.solid ? 1 : measure.flat ? 3 : 2
                         property real a0: !measure ? 0 : measure.solid ? measure.g : measure.lo
@@ -3019,7 +3033,7 @@ FocusScope {
                             }"
                     }
                 }
-                OpacityMask { anchors.fill: parent; source: tint.item ? tint.item : shell.greyIcons && grey.item ? grey.item : icon; maskSource: shell.cut ? cutCorners : corners; visible: icon.status === Image.Ready }
+                OpacityMask { anchors.fill: parent; anchors.margins: cell.outline; source: tint.item ? tint.item : shell.greyIcons && grey.item ? grey.item : icon; maskSource: shell.cut ? cutCorners : corners; visible: icon.status === Image.Ready }
                 // An open app's mark, the corner: on a cut theme a triangle
                 // in the tile's cut corner (outside the icon; beyond the ring
                 // while focused), otherwise a wedge in the tile's own corner,
