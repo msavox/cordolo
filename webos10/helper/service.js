@@ -15,6 +15,7 @@ const path = require('path');
 const urlModule = require('url');
 const { AfterExit, cardOf } = require('./after-exit');
 const { Preloader, panelRunning, foregroundSafe } = require('./preload');
+const measureIcon = require('./mono').measure;
 const setup = require('./setup');
 // One copy of the request guard, shared/guard.js: tools/build.py puts it next to
 // this file in the package, in the source tree it is two folders up.
@@ -101,6 +102,22 @@ function cachedIcon(id, file) {
   }
 }
 
+// Monochrome icons: each cached icon measured once (mono.js), again when its
+// file changes. Only PNGs can be read here; the others get null.
+const iconMeasures = {};
+function monoFor(icon) {
+  if (!icon || !icon.endsWith('.png')) return null;
+  const file = path.join(APP_DIR, icon);
+  try {
+    const stat = fs.statSync(file), key = stat.size + ':' + stat.mtimeMs, known = iconMeasures[icon];
+    if (known && known.key === key) return known.value;
+    let value = null;
+    try { value = measureIcon(fs.readFileSync(file)); } catch (e) {}
+    iconMeasures[icon] = { key: key, value: value };
+    return value;
+  } catch (e) { return null; }
+}
+
 async function inventory() {
   const r = await luna('luna://com.webos.applicationManager/listLaunchPoints', {});
   if (!r.launchPoints) return { returnValue: false, errorText: r.errorText || 'listLaunchPoints failed' };
@@ -110,7 +127,8 @@ async function inventory() {
     if (seen.has(p.id)) continue;
     seen.add(p.id);
     // removable: the TV may uninstall it (an LG Content Store or Homebrew app).
-    apps.push({ id: p.id, title: p.title || p.id, icon: cachedIcon(p.id, p.largeIcon || p.icon),
+    const icon = cachedIcon(p.id, p.largeIcon || p.icon);
+    apps.push({ id: p.id, title: p.title || p.id, icon: icon, mono: monoFor(icon),
                 removable: p.removable === true && p.systemApp !== true });
   }
   return { returnValue: true, apps };

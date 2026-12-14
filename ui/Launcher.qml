@@ -393,6 +393,15 @@ FocusScope {
     // CutBox shapes instead of rounded rectangles.
     readonly property bool cut: theme.shape === "cut"
     readonly property bool greyIcons: mono && theme.colourApps !== true
+    // The setting "Monochrome icons": the app icons redrawn in two tones, the
+    // tile's colour and the theme's accent, as Android's themed icons are. An
+    // app icon has no monochrome drawing of its own, so it is made from the
+    // icon's lightness. "duo": dark is the tile, light the accent, whatever
+    // the icon. "balanced": the icon's own ground is the tile and its drawing
+    // the accent, from what the helper measured of each icon (iconMono, by app
+    // id; webos10/helper/mono.js); an icon without a measure is drawn as "duo".
+    readonly property string monoIcons: settings.monoIcons
+    property var iconMono: ({})
     readonly property bool whiteKeys: mono && theme.colourKeys !== true
     // The setting "Shade behind Homebar" off leaves the picture as it is, in
     // any theme: no shade under the row and no glow.
@@ -771,7 +780,7 @@ FocusScope {
         var weather = s.weather !== false;
         var groups = [
             {title: "grp_about", keys: ["about"]},
-            {title: "grp_look", keys: ["lang", "theme"].concat(cut ? ["cutTitle"] : [], ["shade", "size", "favSize", "levelRow", "motion"])},
+            {title: "grp_look", keys: ["lang", "theme"].concat(cut ? ["cutTitle"] : [], ["shade", "size", "favSize", "levelRow", "monoIcons", "motion"])},
             // Live TV is switched with the inputs, so the row stays one list.
             {title: "grp_home", keys: ["rowOrder", "sources", "homeShortcuts"].concat(s.homeCloseApps === true && memory ? ["closeAppsMode"] : [])},
             {title: "grp_inputs", keys: ["inputText"].concat(s.title !== false ? ["inputHeading"] : []).concat(["inputOverflow"])},
@@ -808,7 +817,7 @@ FocusScope {
                      restore: "set_restore", update: "set_update", beta: "set_beta",
                      place: "set_place", units: "set_units", temperature: "set_temperature", about: "set_about", hints: "set_hints",
                      mode: "set_mode", timeout: "set_timeout", restart: "set_restart_homebar",
-                     sources: "set_sources", inputText: "set_input_text", inputHeading: "set_input_heading", inputOverflow: "set_input_overflow", homeShortcuts: "set_home_shortcuts", rowOrder: "set_row_order", favSize: "set_fav_size", levelRow: "set_level_row", cutTitle: "set_cut_title", weatherLeft: "set_weather_left",
+                     sources: "set_sources", inputText: "set_input_text", inputHeading: "set_input_heading", inputOverflow: "set_input_overflow", homeShortcuts: "set_home_shortcuts", rowOrder: "set_row_order", favSize: "set_fav_size", levelRow: "set_level_row", monoIcons: "set_mono_icons", cutTitle: "set_cut_title", weatherLeft: "set_weather_left",
                      closeAppsMode: "set_close_apps_mode", button: "set_button",
                      topBar: "set_topbar"};
         var item = {key: key, title: t(names[key]), action: "setting", value: ""};
@@ -884,6 +893,8 @@ FocusScope {
         } else if (key === "cutTitle") {
             // Faces' own names: not translated.
             list = [{id: "michroma", title: "Michroma"}, {id: "chakra", title: "Chakra Petch"}, {id: "inter", title: "Inter"}];
+        } else if (key === "monoIcons") {
+            list = [{id: "off", title: t("val_off")}, {id: "duo", title: t("val_mono_duo")}, {id: "balanced", title: t("val_mono_balanced")}];
         } else if (key === "favSize") {
             list = [{id: "large", title: t("val_fav_size_large")}, {id: "medium", title: t("val_fav_size_medium")}, {id: "small", title: t("val_fav_size_small")}];
         } else if (key === "rowOrder") {
@@ -1045,6 +1056,8 @@ FocusScope {
             favSize: ["large", "medium", "small"].indexOf(s.favSize) >= 0 ? s.favSize : "large",
             // Off unless chosen: the row as it was before the setting.
             levelRow: s.levelRow === true,
+            // Off unless chosen: the icons in their own colours.
+            monoIcons: ["duo", "balanced"].indexOf(s.monoIcons) >= 0 ? s.monoIcons : "off",
             cutTitle: ["michroma", "chakra", "inter"].indexOf(s.cutTitle) >= 0 ? s.cutTitle : "michroma",
             weatherLeft: s.weatherLeft === true,
             inputIcons: DeviceIcons.assignments(s.inputIcons),
@@ -2927,10 +2940,51 @@ FocusScope {
                 // AMOLED: the icon in greys, one pass over the tile only, and
                 // only while such a theme is on.
                 Loader {
-                    id: grey; anchors.fill: parent; visible: false; active: shell.greyIcons
+                    id: grey; anchors.fill: parent; visible: false; active: shell.greyIcons && shell.monoIcons === "off"
                     sourceComponent: Desaturate { source: icon; desaturation: 1 }
                 }
-                OpacityMask { anchors.fill: parent; source: shell.greyIcons && grey.item ? grey.item : icon; maskSource: shell.cut ? cutCorners : corners; visible: icon.status === Image.Ready }
+                // Monochrome icons: one pass over the tile, only while the
+                // setting is on (it then takes the place of AMOLED's greys).
+                // t is how much of the drawing a pixel is: its lightness over
+                // the tile (mode 0, "duo" and icons without a measure), its
+                // distance in lightness from the icon's solid ground (1), or
+                // its opacity, shaded by its lightness (2) or not (3), over a
+                // transparent ground. The texture is premultiplied.
+                Loader {
+                    id: tint; anchors.fill: parent; visible: false; active: shell.monoIcons !== "off"
+                    sourceComponent: ShaderEffect {
+                        // The icon as the tile shows it (cropped to the square).
+                        property variant source: ShaderEffectSource { sourceItem: icon; hideSource: false; smooth: true }
+                        property color ground: shell.theme.tile
+                        property color ink: shell.theme.ring
+                        readonly property var measure: shell.monoIcons === "balanced" && cell.entry ? shell.iconMono[cell.entry.id] : undefined
+                        property real mode: !measure ? 0 : measure.solid ? 1 : measure.flat ? 3 : 2
+                        property real a0: !measure ? 0 : measure.solid ? measure.g : measure.lo
+                        property real a1: !measure ? 1 : measure.solid ? measure.top : measure.hi
+                        fragmentShader: "
+                            varying highp vec2 qt_TexCoord0;
+                            uniform lowp float qt_Opacity;
+                            uniform sampler2D source;
+                            uniform lowp vec4 ground;
+                            uniform lowp vec4 ink;
+                            uniform mediump float mode;
+                            uniform mediump float a0;
+                            uniform mediump float a1;
+                            void main() {
+                                mediump vec4 p = texture2D(source, qt_TexCoord0);
+                                mediump vec3 weights = vec3(0.2126, 0.7152, 0.0722);
+                                mediump vec3 c = p.a > 0.004 ? p.rgb / p.a : vec3(0.0);
+                                mediump float l = dot(c, weights);
+                                mediump float t;
+                                if (mode < 0.5) t = dot(mix(ground.rgb, c, p.a), weights);
+                                else if (mode < 1.5) t = min(1.0, abs(l - a0) / max(a1, 0.01)) * p.a;
+                                else if (mode < 2.5) t = p.a * (0.3 + 0.7 * clamp((l - a0) / max(a1 - a0, 0.01), 0.0, 1.0));
+                                else t = p.a;
+                                gl_FragColor = vec4(mix(ground.rgb, ink.rgb, clamp(t, 0.0, 1.0)), 1.0) * qt_Opacity;
+                            }"
+                    }
+                }
+                OpacityMask { anchors.fill: parent; source: tint.item ? tint.item : shell.greyIcons && grey.item ? grey.item : icon; maskSource: shell.cut ? cutCorners : corners; visible: icon.status === Image.Ready }
                 // Edit handles sit on the tile edges, inside the gap to the neighbours.
                 // Beside a large tile; above a small one (inputs first), where
                 // they would cover most of the icon, as with a shortcut.

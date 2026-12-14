@@ -100,12 +100,15 @@
                 helperRetry.left = helperRetry.tries;
                 if (helperMissed) { helperMissed = false; localeService.callService({}); loadInputs(); }
                 if (!r.apps) return;
-                var next = [];
+                var next = [], measures = {};
                 for (var i=0; i<r.apps.length; i++) {
                     var a = r.apps[i];
+                    // Monochrome icons: what the helper measured of each icon.
+                    if (a.mono) measures[a.id] = a.mono;
                     if (Config.excluded.indexOf(a.id) >= 0) continue;
                     next.push({id: a.id, title: a.title, icon: a.icon ? shell.helper + "/" + a.icon : "", removable: a.removable === true});
                 }
+                if (!same(measures, iconMono)) iconMono = measures;
                 if (same(next, applications)) return;
                 applications = next;
                 if (page === "apps") selected = Math.max(0, Math.min(selected, apps.length-1));
