@@ -408,6 +408,10 @@ FocusScope {
     readonly property bool shade: settings.shade !== false
     readonly property bool glow: Themes.hasGlow(settings.theme) && shade
     readonly property string ink: theme.ink
+    // The drawings on tiles that are not app icons (the shortcuts and System
+    // tiles, an input's icon, TV): the tile's ink, or the accent while the
+    // setting "Monochrome icons" is on, so they match the app icons.
+    readonly property string glyphInk: monoIcons !== "off" ? theme.ring : theme.ink
     readonly property string ink2: theme.ink2
     readonly property string ink3: theme.ink3
     readonly property string surface: theme.surface   // chips over the picture (status)
@@ -3069,7 +3073,7 @@ FocusScope {
                     property int box: glyphCell.big ? shell.px(44) : glyphCell.mid ? shell.px(32) : shell.px(28)
                     anchors.centerIn: parent; width: box; height: box
                     property string symbol: glyphCell.entry && glyphCell.entry.symbol ? glyphCell.entry.symbol : ""
-                    property string stroke: glyphCell.chosen ? shell.theme.onFocus : shell.ink
+                    property string stroke: glyphCell.chosen ? shell.theme.onFocus : shell.glyphInk
                     onSymbolChanged: requestPaint()
                     onStrokeChanged: requestPaint()
                     onBoxChanged: requestPaint()
@@ -3154,7 +3158,7 @@ FocusScope {
                     objectName: "deviceGlyph"
                     width: pill.zoomed(shell.px(48)); height: width
                     x: shell.inputIconOnly ? (parent.width-width)/2 : pill.zoomed(shell.px(12)); anchors.verticalCenter: parent.verticalCenter
-                    ink: pill.chosen ? shell.theme.onFocus : pill.dim ? shell.theme.dim : shell.ink
+                    ink: pill.chosen ? shell.theme.onFocus : pill.dim ? shell.theme.dim : shell.glyphInk
                 }
                 // UP opens the icon picker without changing the input's order.
                 Loader {
@@ -3300,7 +3304,7 @@ FocusScope {
                     visible: shell.settings.tvIcon !== "tv"
                     anchors.centerIn: parent; width: Math.round(shell.px(48)*tvCell.k); height: width
                     iconId: shell.settings.tvIcon === "tv" ? "tv-screen" : shell.settings.tvIcon
-                    ink: tvCell.chosen ? shell.theme.onFocus : shell.ink
+                    ink: tvCell.chosen ? shell.theme.onFocus : shell.glyphInk
                 }
                 Loader {
                     visible: tvCell.editing && !shell.editInputIcon
@@ -3313,7 +3317,7 @@ FocusScope {
                     visible: shell.settings.tvIcon === "tv"
                     anchors.centerIn: parent; text: tvCell.entry ? tvCell.entry.title : ""
                     font.family: shell.fontName; font.bold: true; font.pixelSize: Math.round(shell.pt(19)*tvCell.k)
-                    color: tvCell.chosen ? shell.theme.onFocus : shell.ink
+                    color: tvCell.chosen ? shell.theme.onFocus : shell.glyphInk
                 }
                 Rectangle {
                     visible: tvCell.editing; anchors.fill: parent; anchors.margins: -shell.px(5)
