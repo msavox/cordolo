@@ -23,14 +23,18 @@ FocusScope {
     property var applications: Config.apps
     // Favourites are app ids; edited on the TV (hold OK) and saved by FavouriteStore.qml.
     property var favouriteIds: Config.favourites.slice(0)
-    readonly property var favourites: resolveFavourites(favouriteIds, applications)
+    readonly property var favourites: resolveFavourites(favouriteIds, applications, maxFavourites)
     readonly property var favouriteKeys: favourites.map(function(f) { return f.id; })
     readonly property int favCount: favourites.length
     // Rail places for favourites: one "Add favourites" tile while there are
     // none, but only once the app list is known (not while it is still loading).
     readonly property bool showAddTile: favCount === 0 && applications.length > 0
     readonly property int favSlots: favCount > 0 ? favCount : (showAddTile ? 1 : 0)
-    readonly property int maxFavourites: 7
+    // The most favourites the row shows: the setting "maxFavourites", 1 to
+    // favouriteLimit. Favourites saved past it (the setting was lowered) stay
+    // saved, off the row, and come back when there is room for them again.
+    readonly property int favouriteLimit: 15
+    readonly property int maxFavourites: settings.maxFavourites
     // Hidden on the TV: apps left out of Apps (RED, shown dimmed again with
     // "showHidden" so they can come back), and inputs left off the rail
     // (switched in Launcher settings or with DOWN in their edit mode). Saved
@@ -210,6 +214,7 @@ FocusScope {
     // favSize: "large", "medium" or "small", the icons of the row's first
     // group, of All applications and of System; levelRow: every tile of the
     // Home row (favourites, inputs, TV, shortcuts) as tall as favSize says;
+    // maxFavourites: the most favourites on the row, 1 to favouriteLimit;
     // showHidden: hidden apps shown dimmed; exitTo
     // (overlay only, sent to the helper): "last"
     // or an input app id; clock, nowApp and weather: what the chip at the top
@@ -437,7 +442,7 @@ FocusScope {
     // edge, so a wider screen simply gets a longer rail and more columns.
     // Text goes through pt(), which also takes the text size setting: the
     // tiles and pills keep their size (the rail is full with seven
-    // favourites), the words on and around them grow.
+    // favourites and gives way with more), the words on and around them grow.
     readonly property real u: width > 0 && height > 0 ? Math.min(width / 1920, height / 1080) : 1
     readonly property real textZoom: settings.size === "larger" ? 1.4 : settings.size === "large" ? 1.2 : 1
     function px(v) { return Math.round(v * u); }
@@ -796,7 +801,7 @@ FocusScope {
             {title: "grp_about", keys: ["about"]},
             {title: "grp_look", keys: ["lang", "theme"].concat(cut ? ["cutTitle"] : [], ["shade", "size", "favSize", "levelRow", "monoIcons", "openMark", "motion"])},
             // Live TV is switched with the inputs, so the row stays one list.
-            {title: "grp_home", keys: ["rowOrder", "sources", "homeShortcuts"].concat(s.homeCloseApps === true && memory ? ["closeAppsMode"] : [])},
+            {title: "grp_home", keys: ["rowOrder", "sources", "maxFavourites", "homeShortcuts"].concat(s.homeCloseApps === true && memory ? ["closeAppsMode"] : [])},
             {title: "grp_inputs", keys: ["inputText"].concat(s.title !== false ? ["inputHeading"] : []).concat(["inputOverflow"])},
             {title: "grp_screen", keys: ["title", "hints", "timeout"]},
             {title: "grp_apps", keys: ["sort", "showHidden"]},
@@ -831,7 +836,7 @@ FocusScope {
                      restore: "set_restore", update: "set_update", beta: "set_beta",
                      place: "set_place", units: "set_units", temperature: "set_temperature", about: "set_about", hints: "set_hints",
                      mode: "set_mode", timeout: "set_timeout", restart: "set_restart_homebar",
-                     sources: "set_sources", inputText: "set_input_text", inputHeading: "set_input_heading", inputOverflow: "set_input_overflow", homeShortcuts: "set_home_shortcuts", rowOrder: "set_row_order", favSize: "set_fav_size", levelRow: "set_level_row", monoIcons: "set_mono_icons", openMark: "set_open_mark", cutTitle: "set_cut_title", weatherLeft: "set_weather_left",
+                     sources: "set_sources", inputText: "set_input_text", inputHeading: "set_input_heading", inputOverflow: "set_input_overflow", homeShortcuts: "set_home_shortcuts", rowOrder: "set_row_order", maxFavourites: "set_max_favs", favSize: "set_fav_size", levelRow: "set_level_row", monoIcons: "set_mono_icons", openMark: "set_open_mark", cutTitle: "set_cut_title", weatherLeft: "set_weather_left",
                      closeAppsMode: "set_close_apps_mode", button: "set_button",
                      topBar: "set_topbar"};
         var item = {key: key, title: t(names[key]), action: "setting", value: ""};
@@ -915,6 +920,8 @@ FocusScope {
             list = [{id: "large", title: t("val_fav_size_large")}, {id: "medium", title: t("val_fav_size_medium")}, {id: "small", title: t("val_fav_size_small")}];
         } else if (key === "rowOrder") {
             list = [{id: "favourites", title: t("val_row_favourites")}, {id: "inputs", title: t("val_row_inputs")}];
+        } else if (key === "maxFavourites") {
+            for (i=1; i<=favouriteLimit; i++) list.push({id: i, title: String(i)});
         } else if (key === "units") {
             list = [{id: "auto", title: Strings.format(t("val_units_auto"), {unit: /[-_]US$/i.test(systemLang) ? "°F" : "°C"})},
                     {id: "c", title: t("val_units_c")}, {id: "f", title: t("val_units_f")}];
@@ -1068,6 +1075,8 @@ FocusScope {
             inputOverflow: s.inputOverflow === "scroll" ? "scroll" : "ellipsis",
             // The Home row's order; no key keeps the favourites first.
             rowOrder: s.rowOrder === "inputs" ? "inputs" : "favourites",
+            // No key (an install from before the setting) gets the most there is.
+            maxFavourites: typeof s.maxFavourites === "number" && s.maxFavourites >= 1 && s.maxFavourites <= favouriteLimit ? Math.round(s.maxFavourites) : favouriteLimit,
             // The icon size; no key keeps the full tiles of before.
             favSize: ["large", "medium", "small"].indexOf(s.favSize) >= 0 ? s.favSize : "large",
             // Off unless chosen: the row as it was before the setting.
@@ -1140,9 +1149,9 @@ FocusScope {
         return {accent: c && c.accent ? c.accent : neutral};
     }
     // Installed apps only, in the saved order; an uninstalled favourite simply disappears.
-    function resolveFavourites(ids, apps) {
+    function resolveFavourites(ids, apps, most) {
         var out = [];
-        for (var i=0; i<ids.length && out.length < maxFavourites; i++) {
+        for (var i=0; i<ids.length && out.length < most; i++) {
             for (var j=0; j<apps.length; j++) {
                 if (apps[j].id !== ids[i]) continue;
                 out.push({id: apps[j].id, title: apps[j].title, icon: apps[j].icon});
@@ -1308,10 +1317,15 @@ FocusScope {
         } catch (e) {}
     }
     function setFavourites(ids) { favouriteIds = ids; saveFavourites(); }
+    // The list to edit: the favourites on the row, at the same places, then
+    // those saved past maxFavourites, so an edit never drops them.
+    function savedFavourites() {
+        return resolveFavourites(favouriteIds, applications, favouriteIds.length).map(function(f) { return f.id; });
+    }
     function toggleFavourite(app) {
-        var ids = favouriteKeys.slice(0), at = ids.indexOf(app.id);
+        var ids = savedFavourites(), at = favouriteKeys.indexOf(app.id);
         if (at >= 0) { ids.splice(at, 1); notice = t("removed_fav"); }
-        else if (ids.length >= maxFavourites) { notice = Strings.format(t("max_favs"), {n: maxFavourites}); return; }
+        else if (favCount >= maxFavourites) { notice = Strings.format(t("max_favs"), {n: maxFavourites}); return; }
         else { ids.push(app.id); notice = t("added_fav"); }
         setFavourites(ids);
     }
@@ -1325,7 +1339,7 @@ FocusScope {
     }
     function moveFavourite(from, to) {
         pendingRemoval = "";
-        var ids = favouriteKeys.slice(0), id = ids[from];
+        var ids = savedFavourites(), id = ids[from];
         ids[from] = ids[to]; ids[to] = id;
         setFavourites(ids);
         editIndex = to; selected = favStart + to;
@@ -1376,7 +1390,7 @@ FocusScope {
         selected = Math.max(0, Math.min(selected, favSlots + sourceCount + homeActions.length - 1));
     }
     function removeFavourite(index) {
-        var ids = favouriteKeys.slice(0);
+        var ids = savedFavourites();
         ids.splice(index, 1);
         editIndex = -1;
         setFavourites(ids);
@@ -1393,7 +1407,7 @@ FocusScope {
         if (at >= 0) { ids.splice(at, 1); notice = t("unhidden_app"); }
         else {
             ids.push(app.id); notice = t("hidden_app");
-            var favs = favouriteKeys.slice(0), f = favs.indexOf(app.id);
+            var favs = savedFavourites(), f = favs.indexOf(app.id);
             if (f >= 0) { favs.splice(f, 1); setFavourites(favs); }
         }
         hiddenIds = ids;
@@ -1448,7 +1462,7 @@ FocusScope {
         uninstallWatch.stop(); uninstallId = ""; uninstallTitle = "";
         if (ok) {
             // Gone from the TV: off Home and out of the hidden list too.
-            var favs = favouriteKeys.slice(0), f = favs.indexOf(id);
+            var favs = savedFavourites(), f = favs.indexOf(id);
             if (f >= 0) { favs.splice(f, 1); setFavourites(favs); }
             var hid = hiddenIds.slice(0), h = hid.indexOf(id);
             if (h >= 0) { hid.splice(h, 1); hiddenIds = hid; save(hiddenIds, "hidden"); }
@@ -1786,7 +1800,7 @@ FocusScope {
     }
     function applyBackup(b) {
         if (!b || typeof b !== "object" || !b.saved) return false;
-        if (b.favourites && b.favourites.length !== undefined) setFavourites(b.favourites.slice(0, maxFavourites));
+        if (b.favourites && b.favourites.length !== undefined) setFavourites(b.favourites.slice(0));
         settings = validSettings(b.settings); saveSettings();
         if (Config.exitTarget) exitTargetChosen(settings.exitTo);
         hiddenIds = b.hidden && b.hidden.length !== undefined ? b.hidden : []; save(hiddenIds, "hidden");

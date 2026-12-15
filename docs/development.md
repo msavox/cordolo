@@ -43,7 +43,7 @@ trial (see
 
 `config/launcher.json` holds the defaults baked into a build:
 
-- `favourites`: up to seven app ids, empty by default. Apps that are not
+- `favourites`: up to fifteen app ids, empty by default. Apps that are not
   installed are skipped. Preset favourites only fill a fresh install: once
   favourites are edited on the TV, that list stays, also through updates.
 - `styles`: the glow colour per app id (`{"accent": "#e50914"}`).

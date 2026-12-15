@@ -21,7 +21,8 @@ HOME on the remote opens the panel over whatever is on screen; the picture
 stays visible above it. One row, from the left (with *Row order* set to
 *Inputs, then favourites*, the sources come first, see below):
 
-- **Favourites**: up to seven apps. With none yet, an *Add favourites* tile
+- **Favourites**: up to fifteen apps, or fewer with *Maximum favourites*. The
+  tiles get smaller when the row fills up. With none yet, an *Add favourites* tile
   opens *Apps*.
 - **Sources**: *TV* (Live TV) as a tile the size of the shortcuts, then the
   TV's inputs: HDMI, and DisplayPort or USB-C where a set has them, as many
@@ -113,7 +114,8 @@ cannot be removed. This changes the Home row only; it does not uninstall apps.
 
 Favourites are chosen on the TV:
 
-- In *Apps*, press **YELLOW** on an app to add it, up to seven, or **hold OK**
+- In *Apps*, press **YELLOW** on an app to add it, up to the number in
+  *Launcher settings → Home row → Maximum favourites* (15 by default), or **hold OK**
   and choose *Add to favourites*. A favourite is marked with a dot; the same
   again removes it.
 - On Home, **hold OK** on a favourite to edit it: ← → move it, ▼ twice removes it,
@@ -219,6 +221,7 @@ at *Larger* and the 12-hour clock:
 | | Animations | On or off |
 | Home row | Row order | *Favourites, then inputs* (default) or *Inputs, then favourites*. The shortcuts stay last either way. The first group takes the *Tile size*; the second is as tall as the input pills and shortcuts. So with the inputs first the pills and *TV* grow halfway to that size (a pill is much wider than a tile, so this keeps them about as big as a tile; as far as the row has room) and the favourites are small. Home then opens on the input on screen (the first tile when an app is on screen), as a source button would |
 | | Inputs and TV | A box for *TV*, each input the TV has and each USB drive plugged in, in their row order: OK takes the chosen one off the Home row or puts it back. HDMI is on the row by default, the rest is off |
+| | Maximum favourites | 1 to 15 (default 15): how many favourites the Home row takes. The more there are, the smaller the tiles; on a very full row everything on it gets smaller. With a lower number the favourites past it leave the row but stay saved: they come back with a higher one, or when a favourite before them is removed |
 | | Shortcuts | A box for *Free up memory* (off by default) and for the *Apps* and *Inputs* shortcuts: the same, for the tiles after the inputs |
 | | Free up memory | *Close background apps* (default) or *Open LG Memory Optimizer*. The first closes the apps running in the background (not the one on screen); the second opens LG's optimiser screen and leaves *Start* to you. The shortcut's title follows the chosen action. The optimiser option is offered only when the TV's LG Settings includes that screen. Shown only while the *Free up memory* shortcut is on and the TV has both ways |
 | Inputs | Input appearance | *Icon only*, *Icon + port*, *Icon + label*, *Icon + CEC*, or the existing text arrangements: *Label only*, *Port only*, *CEC only*, *Label, then port*, *Port, then label*, and the same pairs for the device's HDMI-CEC name (*CEC, then port*, *Port, then CEC*): what a pill shows of the port (`HDMI 2`, `AV 1`, `USB 1`), the name set on the TV for that input and the CEC name. The label modes fall back to the CEC name when no label is set, and the other way round. A pill drawn with the choice appears below the values. Missing label/CEC names fall back as before. Icons are chosen per input in its edit mode |

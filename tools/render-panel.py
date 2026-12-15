@@ -240,6 +240,12 @@ def main():
             scene("home-inputs-first-2inputs", page="home", selected=0, favs=favs[:3], inputs=inputs(INPUTS_SMALL), settings=dict(theme, rowOrder="inputs", tv=True)),
             scene("home-inputs-first-icons", page="home", selected=1, settings=dict(theme, rowOrder="inputs", inputText="icon", tv=True)),
             scene("home-inputs-first-larger-small", page="home", selected=1, settings=dict(theme, rowOrder="inputs", size="larger", favSize="small")),
+            # As many favourites as the row takes (maxFavourites).
+            scene("settings-max-favs", page="settings", setting="maxFavourites", pane=1, valueIndex=14),
+            scene("home-15favs", page="home", selected=3, favs=[a[0] for a in APPS[:15]], settings=dict(theme, tv=True)),
+            scene("home-15favs-edit", page="home", editFav=7, favs=[a[0] for a in APPS[:15]], settings=dict(theme, tv=True)),
+            scene("home-15favs-level", page="home", selected=3, favs=[a[0] for a in APPS[:15]], settings=dict(theme, tv=True, levelRow=True)),
+            scene("home-15favs-inputs-first", page="home", selected=6, favs=[a[0] for a in APPS[:15]], settings=dict(theme, rowOrder="inputs")),
             # One height for the whole Home row (levelRow), in both orders and at each size.
             scene("home-level", page="home", selected=0, settings=dict(theme, levelRow=True)),
             scene("home-level-tv-3favs", page="home", selected=0, favs=favs[:3], settings=dict(theme, levelRow=True, tv=True)),

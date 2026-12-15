@@ -73,7 +73,7 @@ def config_js(spec, version, platform, extra=()):
     filled in there by the installer."""
     inputs = [{"id": "com.webos.app.hdmi%d" % i, "title": "HDMI %d" % i, "detail": "", "present": True} for i in range(1, 5)]
     values = [("version", version), ("platform", platform), ("webos", ""), ("apps", []),
-              ("favourites", spec["favourites"][:7]), ("styles", spec.get("styles", {})),
+              ("favourites", spec["favourites"][:15]), ("styles", spec.get("styles", {})),
               ("inputs", inputs), ("excluded", spec.get("excluded", []) + [APP])] + list(extra)
     return (".pragma library\n" + "\n".join(
         "var %s = %s;" % (name, json.dumps(value, ensure_ascii=False)) for name, value in values) + "\n").encode()
