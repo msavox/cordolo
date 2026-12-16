@@ -52,5 +52,5 @@ with tempfile.TemporaryDirectory() as tmp:
  assert js('shell.editSourceIndex')==-1 and js('shell.editActionIndex')==0;count+=1
  js('shell.editActionIndex=-1')
  # A saved shortcut order from before the page gets Inputs in front of System.
- assert js('shell.homeActionOrderFor(["system","apps","closeApps"])')==['inputs','system','apps','closeApps'];count+=1
+ assert js('shell.homeActionOrderFor(["system","apps","closeApps"])')==['inputs','dark','system','apps','closeApps'];count+=1
 print('PASS Inputs page:',count,'checks')

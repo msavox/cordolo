@@ -356,6 +356,7 @@ FocusScope {
             list.push({id: "closeApps", title: t("close_apps_title"), on: settings.homeCloseApps === true});
             list.push({id: "apps", title: t("apps_title"), on: settings.homeApps !== false});
             list.push({id: "inputs", title: t("inputs_title"), on: settings.homeInputs !== false});
+            list.push({id: "dark", title: t("dark_title"), on: settings.homeDark === true});
         } else if (key === "topBar") {
             list.push({id: "clock", title: t("set_clock"), on: settings.clock !== false});
             list.push({id: "nowApp", title: t("set_now_app"), on: settings.nowApp !== false});
@@ -372,6 +373,7 @@ FocusScope {
         } else if (key === "homeShortcuts") {
             if (id === "closeApps") setSetting("homeCloseApps", settings.homeCloseApps !== true);
             else if (id === "inputs") setSetting("homeInputs", settings.homeInputs === false);
+            else if (id === "dark") setSetting("homeDark", settings.homeDark !== true);
             else setSetting("homeApps", settings.homeApps === false);
         } else if (key === "topBar") {
             setSetting(id, settings[id] === false);
@@ -467,7 +469,7 @@ FocusScope {
     readonly property int edgeDashes: 3
     readonly property int edgeInset: px(8)
     readonly property int edgeLength: px(150)
-    NumberAnimation on edgePhase { from: 0; to: 1; duration: shell.edgeLap; loops: Animation.Infinite; running: shell.cut && shell.foreground && shell.settings.motion !== false }
+    NumberAnimation on edgePhase { from: 0; to: 1; duration: shell.edgeLap; loops: Animation.Infinite; running: shell.cut && shell.foreground && !shell.dark && shell.settings.motion !== false }
     // The part of dash d that lies on side k (0 top, going right; 1 right, going
     // down; 2 bottom, going left; 3 left, going up), as [x, y, width, height];
     // a dash turning a corner lies on two sides at once.
@@ -658,7 +660,7 @@ FocusScope {
         repeat: false
         interval: Math.max(1, settings.timeout) * 1000
         onTriggered: {
-            if (settings.timeout > 0 && foreground && visible && page !== "settings" && !okHeld)
+            if (settings.timeout > 0 && foreground && visible && page !== "settings" && !okHeld && !dark)
                 timeoutRequested();
         }
     }
@@ -704,6 +706,7 @@ FocusScope {
             {title: "PicCap", id: "org.webosbrew.piccap", symbol: "light", optional: true},
             {title: "Homebrew Channel", id: "org.webosbrew.hbchannel", symbol: "plus"},
             {title: "LG Content Store", id: "com.webos.app.discovery", symbol: "bag"},
+            {title: t("dark_title"), action: "dark", symbol: "dark"},
             {title: t("stock_home"), action: "stock", symbol: "home", stock: true},
             {title: t("back_to_picture"), action: "close", symbol: "back"}
         ];
@@ -751,11 +754,13 @@ FocusScope {
         // the two optional ones and system, whose place can change too.
         if (value === "appsClose") value = ["apps", "closeApps"];
         else if (value === "closeApps") value = ["closeApps", "apps"];
-        var out = [], allowed = ["closeApps", "apps", "inputs", "system"], i;
+        var out = [], allowed = ["closeApps", "apps", "inputs", "dark", "system"], i;
         if (value && value.length !== undefined) for (i=0; i<value.length; i++)
             if (allowed.indexOf(value[i]) >= 0 && out.indexOf(value[i]) < 0) out.push(value[i]);
         // Inputs (new in a saved order from before it) goes in front of System.
+        // So does Dark screen.
         if (out.indexOf("inputs") < 0 && out.indexOf("system") >= 0) out.splice(out.indexOf("system"), 0, "inputs");
+        if (out.indexOf("dark") < 0 && out.indexOf("system") >= 0) out.splice(out.indexOf("system"), 0, "dark");
         for (i=0; i<allowed.length; i++) if (out.indexOf(allowed[i]) < 0) out.push(allowed[i]);
         return out;
     }
@@ -776,6 +781,8 @@ FocusScope {
                 list.push({title: t("apps_title"), action: "apps", symbol: "apps"});
             else if (order[i] === "inputs" && s.homeInputs !== false)
                 list.push({title: t("inputs_title"), action: "inputs", symbol: "inputs"});
+            else if (order[i] === "dark" && s.homeDark === true)
+                list.push({title: t("dark_title"), action: "dark", symbol: "dark"});
             else if (order[i] === "closeApps" && s.homeCloseApps === true)
                 list.push({title: t(memoryOptimizerAvailable && s.closeAppsMode === "memory" ? "val_close_memory" : "val_close_apps"), action: "closeApps", symbol: "clean"});
             else if (order[i] === "system")
@@ -802,7 +809,7 @@ FocusScope {
             {title: "grp_look", keys: ["lang", "theme"].concat(cut ? ["cutTitle"] : [], ["shade", "size", "favSize", "levelRow", "monoIcons", "openMark", "motion"])},
             // Live TV is switched with the inputs, so the row stays one list.
             {title: "grp_home", keys: ["rowOrder", "sources", "maxFavourites", "homeShortcuts"].concat(s.homeCloseApps === true && memory ? ["closeAppsMode"] : [])},
-            {title: "grp_inputs", keys: ["inputText"].concat(s.title !== false ? ["inputHeading"] : []).concat(["inputOverflow"])},
+            {title: "grp_inputs", keys: ["inputText"].concat(s.title !== false ? ["inputHeading"] : []).concat(["inputOverflow", "liveInputs"])},
             {title: "grp_screen", keys: ["title", "hints", "timeout"]},
             {title: "grp_apps", keys: ["sort", "showHidden"]},
             {title: "grp_bar", keys: ["topBar", "hours"].concat(weather ? ["place", "units", "temperature", "weatherLeft"] : [])},
@@ -836,7 +843,7 @@ FocusScope {
                      restore: "set_restore", update: "set_update", beta: "set_beta",
                      place: "set_place", units: "set_units", temperature: "set_temperature", about: "set_about", hints: "set_hints",
                      mode: "set_mode", timeout: "set_timeout", restart: "set_restart_homebar",
-                     sources: "set_sources", inputText: "set_input_text", inputHeading: "set_input_heading", inputOverflow: "set_input_overflow", homeShortcuts: "set_home_shortcuts", rowOrder: "set_row_order", maxFavourites: "set_max_favs", favSize: "set_fav_size", levelRow: "set_level_row", monoIcons: "set_mono_icons", openMark: "set_open_mark", cutTitle: "set_cut_title", weatherLeft: "set_weather_left",
+                     sources: "set_sources", inputText: "set_input_text", inputHeading: "set_input_heading", inputOverflow: "set_input_overflow", liveInputs: "set_live_inputs", homeShortcuts: "set_home_shortcuts", rowOrder: "set_row_order", maxFavourites: "set_max_favs", favSize: "set_fav_size", levelRow: "set_level_row", monoIcons: "set_mono_icons", openMark: "set_open_mark", cutTitle: "set_cut_title", weatherLeft: "set_weather_left",
                      closeAppsMode: "set_close_apps_mode", button: "set_button",
                      topBar: "set_topbar"};
         var item = {key: key, title: t(names[key]), action: "setting", value: ""};
@@ -937,7 +944,7 @@ FocusScope {
             list = [{id: "24", title: t("val_hours_24")}, {id: "12", title: t("val_hours_12")}];
         } else if (key === "title") {
             list = [{id: true, title: t("val_name_show")}, {id: false, title: t("val_name_hide")}];
-        } else if (key === "motion" || key === "shade" || key === "beta" || key === "levelRow" || key === "weatherLeft") {
+        } else if (key === "motion" || key === "shade" || key === "beta" || key === "levelRow" || key === "weatherLeft" || key === "liveInputs") {
             list = [{id: true, title: t("val_on")}, {id: false, title: t("val_off")}];
         }
         return list;
@@ -1073,6 +1080,8 @@ FocusScope {
             // A name longer than a pill: end it with an ellipsis (as before)
             // or scroll it while the tile is focused.
             inputOverflow: s.inputOverflow === "scroll" ? "scroll" : "ellipsis",
+            // The mark on inputs whose device is on; no key shows it.
+            liveInputs: s.liveInputs !== false,
             // The Home row's order; no key keeps the favourites first.
             rowOrder: s.rowOrder === "inputs" ? "inputs" : "favourites",
             // No key (an install from before the setting) gets the most there is.
@@ -1098,6 +1107,8 @@ FocusScope {
             closeAppsMode: memoryOptimizerAvailable && s.closeAppsMode === "memory" ? "memory" : "apps",
             homeApps: s.homeApps !== false,
             homeInputs: s.homeInputs !== false,
+            // Off unless chosen: Dark screen is always on the System page.
+            homeDark: s.homeDark === true,
             homeActionOrder: homeActionOrderFor(s.homeActionOrder),
             showHidden: s.showHidden === true,
             exitTo: /^(last|none|com\.webos\.app\.(livetv|(hdmi|dp|usbc)\d|externalinput\.(av\d|component|scart)))$/.test(s.exitTo) ? s.exitTo : "last",
@@ -1178,7 +1189,7 @@ FocusScope {
         var all = [{id: "tv", title: t("live_tv"), label: "", cec: "", name: "", present: true, kind: "tv", type: "tv", hidden: s.tv !== true}], i, j;
         for (i=0; i<list.length; i++)
             all.push({id: list[i].id, title: list[i].title, label: list[i].label || "", cec: list[i].cec || "",
-                      name: list[i].name || "", present: list[i].present !== false, kind: "input",
+                      name: list[i].name || "", present: list[i].present !== false, on: list[i].on === true, kind: "input",
                       type: list[i].type || "hdmi", deviceId: list[i].deviceId || "",
                       hidden: onRowByDefault(list[i].type) ? hiddenList.indexOf(list[i].id) >= 0 : shownList.indexOf(list[i].id) < 0});
         var order = s.sourceOrder || [], out = [];
@@ -1385,6 +1396,7 @@ FocusScope {
         if (action.action === "apps") setSetting("homeApps", false);
         else if (action.action === "closeApps") setSetting("homeCloseApps", false);
         else if (action.action === "inputs") setSetting("homeInputs", false);
+        else if (action.action === "dark") setSetting("homeDark", false);
         editActionIndex = -1;
         notice = t("removed_shortcut");
         selected = Math.max(0, Math.min(selected, favSlots + sourceCount + homeActions.length - 1));
@@ -1542,16 +1554,36 @@ FocusScope {
             var number = kind === "AV" ? a.slice((ext + "av").length) : type === "component" || type === "scart" ? "" : String(d.port || "");
             var port = number ? kind + " " + number : kind;
             var label = d.label && d.label !== port ? d.label : "";
-            var cec = "", subs = d.subList || [];
-            for (var j=0; j<subs.length; j++) if (subs[j].id === "SIMPLINK" && subs[j].osdName) { cec = subs[j].osdName; break; }
+            var device = cecDevice(d), cec = device ? device.osdName : "";
             var name = label || cec;
             // Something is plugged in: the TV says so (webOS 4: hdmiPlugIn,
             // webOS 10: activate) or a device answers over HDMI-CEC.
             var present = !!(d.hdmiPlugIn || d.activate || cec);
             next.push({id: d.appId, title: kind === "HDMI" ? port : (d.label || port), label: label, cec: cec,
-                       name: name, present: present, type: type});
+                       name: name, present: present, type: type,
+                       // The TV says the device is on: it answers so over CEC, or sends
+                       // a picture. connected and activate do not tell: a computer
+                       // asleep keeps both true. No field, or a false one, is not
+                       // "off" (a TV may watch only the port on screen), so the
+                       // panel only ever marks what is on.
+                       on: d.hdmiSignalExist === true || !!(device && cecOn(device))});
         }
         return next;
+    }
+    function cecOn(device) { return device.cecPower === "On"; }
+    // The device an input is named after. Behind a receiver there are several
+    // on one port: the one that is on, then the one the TV last chose there,
+    // then the first; a receiver or soundbar (CEC type 5) only when alone.
+    function cecDevice(d) {
+        var subs = d.subList || [], best = null, bestScore = -1;
+        for (var j=0; j<subs.length; j++) {
+            var one = subs[j];
+            if (one.id !== "SIMPLINK" || !one.osdName) continue;
+            var score = (one.cecpDevType === 5 ? 0 : 4) + (cecOn(one) ? 2 : 0)
+                + (d.lastUniqueId > 0 && one.uniqueId === d.lastUniqueId ? 1 : 0);
+            if (score > bestScore) { best = one; bestScore = score; }
+        }
+        return best;
     }
     function setInputs(next) {
         if (next.length && !same(next, allInputs)) allInputs = next;
@@ -1770,6 +1802,7 @@ FocusScope {
             return;
         }
         if (item.action === "closeApps") { runCloseApps(); return; }
+        if (item.action === "dark") { startDark(); return; }
         if (item.action === "apps" || item.action === "system" || item.action === "inputs") {
             page = item.action; selected = 0; return;
         }
@@ -1930,6 +1963,9 @@ FocusScope {
     function isExit(key) { return key === WebOS.Key_webOS_Exit; }
     Keys.onPressed: {
         noteActivity();
+        // Dark screen takes every key; the release ends it, so that no half of
+        // the press reaches the app underneath. HOME goes on to its own line.
+        if (dark && !isHomeKey(event.key)) { event.accepted = true; return; }
         if (isExit(event.key)) { event.accepted = true; return; }
         if (isHomeKey(event.key)) {
             event.accepted = true;
@@ -2021,6 +2057,9 @@ FocusScope {
     // The key a popup answered: its release must not act on the page beneath.
     property int modeKeyHeld: 0
     Keys.onReleased: {
+        // Not the tail of the press that started it: an infrared remote sends
+        // a held OK as several quick presses.
+        if (dark && !isHomeKey(event.key)) { event.accepted = true; if (!event.isAutoRepeat && Date.now() - darkSince > 500) endDark(); return; }
         if (isExit(event.key)) { event.accepted = true; if (!event.isAutoRepeat && foreground) closeHome("back"); return; }
         if (modeKeyHeld === event.key) { event.accepted = true; if (!event.isAutoRepeat) modeKeyHeld = 0; return; }
         if (isHomeKey(event.key)) { event.accepted = true; return; }
@@ -2060,7 +2099,9 @@ FocusScope {
         noteMenuKey();
     }
     onForegroundChanged: {
-        if (foreground) noteActivity();
+        // Going out, the black stays until the fade-out has ended (below): the
+        // bar must not show through on the way back to the picture.
+        if (foreground) { dark = false; noteActivity(); }
         menuHover = -1; valueHover = -1;
         pointerAt = Qt.point(-1, -1);
         pressing = false; okHeld = false; longFired = false; holdTimer.stop(); okRelease.stop();
@@ -2210,7 +2251,15 @@ FocusScope {
         if (!anyStats) return;
         setupGet("/stats", function(r) { if (r && r.ok) stats = r; });
     }
-    Timer { interval: 2000; repeat: true; running: shell.foreground && shell.anyStats; onTriggered: loadStats() }
+    Timer { interval: 2000; repeat: true; running: shell.foreground && !shell.dark && shell.anyStats; onTriggered: loadStats() }
+    // A device switched on or off while the panel is up: the inputs are looked
+    // at again every 3 s where they show, but not while a tile is being edited.
+    Timer {
+        id: liveTimer; objectName: "liveTimer"
+        interval: 3000; repeat: true
+        running: shell.foreground && shell.ready && !shell.dark && shell.settings.liveInputs && !shell.railEditing && (shell.page === "home" || shell.page === "inputs")
+        onTriggered: loadInputs(true)
+    }
     Timer { interval: 900000; repeat: true; running: shell.foreground && shell.settings.weather; onTriggered: loadWeather() }
     // The place page's address and the place now; the weather again when
     // the place was changed on a phone.
@@ -2509,7 +2558,8 @@ FocusScope {
         }
     }
     // Inputs and the devices on them, read again each time Home opens.
-    function loadInputs() { inputService.callService({}); usbService.callService({deviceType: ["usb"]}); }
+    // portsOnly: the timer's look at the inputs alone, see liveTimer.
+    function loadInputs(portsOnly) { inputService.callService({}); if (!portsOnly) usbService.callService({deviceType: ["usb"]}); }
     Service {
         id: inputService
         appId: "com.webos.app.home"
@@ -2630,6 +2680,16 @@ FocusScope {
         } else closeAppsService.callService({});
     }
 
+    // Dark screen: the whole screen black, over whatever app is on, whose sound
+    // goes on. It is Cordolo's own drawing, not the TV's screen-off call, so an
+    // app that refuses that one cannot refuse this; an OLED's pixels are off
+    // where it is black. Any button or click ends it and closes the panel, so
+    // the picture comes back and not the bar. HOME closes the panel as ever.
+    property bool dark: false
+    property real darkSince: 0
+    function startDark() { darkSince = Date.now(); dark = true; }
+    function endDark() { if (dark && foreground) closeHome("back"); }
+
     function drawGlyph(c, symbol) {
         c.beginPath();
         if (symbol === "settings") {
@@ -2662,6 +2722,9 @@ FocusScope {
             // A screen with an arrow going in: the inputs.
             c.roundedRect(11,8,24,18,3,3); c.moveTo(18,32); c.lineTo(28,32); c.moveTo(23,26); c.lineTo(23,32);
             c.moveTo(4,17); c.lineTo(19,17); c.moveTo(14,12); c.lineTo(19,17); c.lineTo(14,22);
+        } else if (symbol === "dark") {
+            // A crescent moon.
+            c.arc(19,21,13,-Math.PI*0.42,Math.PI*0.98,false); c.arc(13.5,14.5,10.6,Math.PI*0.72,-Math.PI*0.22,true);
         } else if (symbol === "clean") {
             c.roundedRect(8,12,24,20,3,3); c.moveTo(6,12); c.lineTo(34,12); c.moveTo(16,7); c.lineTo(24,7); c.moveTo(15,18); c.lineTo(15,27); c.moveTo(20,18); c.lineTo(20,27); c.moveTo(25,18); c.lineTo(25,27);
         }
@@ -2673,6 +2736,9 @@ FocusScope {
         id: panel
         anchors.fill: parent
         opacity: shell.foreground ? 1 : 0
+        // Out of Dark screen only the black fades, not the bar under it.
+        visible: !shell.dark || shell.foreground
+        onOpacityChanged: if (opacity === 0) shell.dark = false
         property real lift: shell.foreground ? 0 : shell.px(24)
         transform: Translate { y: panel.lift }
         Behavior on opacity { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
@@ -3346,6 +3412,18 @@ FocusScope {
                             NumberAnimation { target: secondText; property: "x"; to: 0; duration: 700; easing.type: Easing.InOutQuad }
                         }
                     }
+                }
+                // Live inputs: a small light on a device that is on. In the upper
+                // right corner, which no theme cuts; on the Inputs page that
+                // place is the Home row's dot's, and the light goes lower left.
+                Rectangle {
+                    objectName: "liveLight"
+                    visible: shell.settings.liveInputs && pill.entry !== undefined && pill.entry !== null && pill.entry.on === true
+                    readonly property bool low: shell.page === "inputs"
+                    width: pill.zoomed(shell.px(9)); height: width; radius: width/2
+                    x: low ? pill.zoomed(shell.px(10)) : parent.width - width - pill.zoomed(shell.px(10))
+                    y: low ? parent.height - height - pill.zoomed(shell.px(10)) : pill.zoomed(shell.px(10))
+                    color: pill.chosen ? shell.theme.onFocus : shell.theme.focus
                 }
                 // On the Inputs page: a dot on the sources that are on the Home row.
                 Rectangle {
@@ -4599,6 +4677,38 @@ FocusScope {
                     }
                 }
             }
+        }
+    }
+
+    // Dark screen, over everything else, the popups too. It fades out with
+    // the panel. The line that says how to come back goes away by itself, so
+    // nothing stays lit.
+    Rectangle {
+        id: darkCover
+        objectName: "darkCover"
+        anchors.fill: parent
+        z: 1000; color: "#000000"
+        visible: opacity > 0; opacity: shell.dark ? (shell.foreground ? 1 : panel.opacity) : 0
+        // Only on the way in: a panel opened again starts without it at once.
+        Behavior on opacity { enabled: shell.dark && shell.foreground; NumberAnimation { duration: shell.dur(260) } }
+        Text {
+            id: darkHint
+            objectName: "darkHint"
+            anchors.centerIn: parent
+            text: shell.t("dark_hint"); font.family: shell.fontName; font.pixelSize: shell.pt(24); color: "#8a8a8a"
+            opacity: 0
+        }
+        SequentialAnimation {
+            running: shell.dark
+            PropertyAction { target: darkHint; property: "opacity"; value: 1 }
+            PauseAnimation { duration: 2500 }
+            NumberAnimation { target: darkHint; property: "opacity"; to: 0; duration: shell.dur(600) }
+        }
+        MouseArea {
+            anchors.fill: parent; enabled: shell.dark; hoverEnabled: true; cursorShape: Qt.BlankCursor
+            acceptedButtons: Qt.AllButtons
+            onClicked: if (Date.now() - shell.darkSince > 500) shell.endDark()
+            onWheel: wheel.accepted = true
         }
     }
 }

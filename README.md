@@ -37,6 +37,11 @@ way; its documentation, in [docs](docs/README.md), applies here.
   </tr>
 </table>
 
+- **Live inputs** (*Inputs → Light on inputs that are on*): a small light on
+  each input whose device is on, as far as the TV can tell. Behind a receiver,
+  the input is named after the device in use rather than the receiver.
+- **Dark screen**: the whole screen black over any app, with the sound still on.
+  On the *System* page, and on the Home row if switched on in *Shortcuts*.
 - **Same height on the Home row** (*Look*): apps, TV, inputs and shortcuts as
   tall as *Tile size* says; an input can be wider than a tile, never taller.
 - **Weather on the left** (*Top bar*): the weather in its own box in the top

@@ -180,10 +180,24 @@ row → Inputs and TV* switches the same list.
 | Homebrew Channel | |
 | LG Content Store | |
 | Original Home | LG's own Home: always with the Home panel; with the overlay only when LG's Home was kept (`--keep-lg-home`, or an untested webOS without `--replace-lg-home`) |
+| Dark screen | The whole screen black, over any app, with the sound still on, see [Dark screen](#dark-screen) |
 | Back to the picture | Closes the panel |
 
 The launcher's version, the TV's webOS and the variant (Home panel or
 overlay) are in the bottom-right corner.
+
+### Dark screen
+
+The whole screen goes black over whatever is on, and the sound goes on: for
+music or a podcast in a video app. The black is Cordolo's own picture on top,
+not the TV's *Screen off*, so it does not depend on the app allowing that. On
+an OLED, black pixels are off; on an LCD the backlight may stay on.
+
+A line says how to come back and goes away after a few seconds. Any button the
+TV passes to apps, or a click, closes Cordolo and brings the picture back; that
+press does nothing else. *Hide after* does not end it. The tile is on the
+*System* page; *Launcher settings → Home row → Shortcuts* puts it on the Home
+row too.
 
 ## Launcher settings
 
@@ -222,11 +236,12 @@ at *Larger* and the 12-hour clock:
 | Home row | Row order | *Favourites, then inputs* (default) or *Inputs, then favourites*. The shortcuts stay last either way. The first group takes the *Tile size*; the second is as tall as the input pills and shortcuts. So with the inputs first the pills and *TV* grow halfway to that size (a pill is much wider than a tile, so this keeps them about as big as a tile; as far as the row has room) and the favourites are small. Home then opens on the input on screen (the first tile when an app is on screen), as a source button would |
 | | Inputs and TV | A box for *TV*, each input the TV has and each USB drive plugged in, in their row order: OK takes the chosen one off the Home row or puts it back. HDMI is on the row by default, the rest is off |
 | | Maximum favourites | 1 to 15 (default 15): how many favourites the Home row takes. The more there are, the smaller the tiles; on a very full row everything on it gets smaller. With a lower number the favourites past it leave the row but stay saved: they come back with a higher one, or when a favourite before them is removed |
-| | Shortcuts | A box for *Free up memory* (off by default) and for the *Apps* and *Inputs* shortcuts: the same, for the tiles after the inputs |
+| | Shortcuts | A box for *Free up memory* and *Dark screen* (both off by default) and for the *Apps* and *Inputs* shortcuts: the same, for the tiles after the inputs |
 | | Free up memory | *Close background apps* (default) or *Open LG Memory Optimizer*. The first closes the apps running in the background (not the one on screen); the second opens LG's optimiser screen and leaves *Start* to you. The shortcut's title follows the chosen action. The optimiser option is offered only when the TV's LG Settings includes that screen. Shown only while the *Free up memory* shortcut is on and the TV has both ways |
 | Inputs | Input appearance | *Icon only*, *Icon + port*, *Icon + label*, *Icon + CEC*, or the existing text arrangements: *Label only*, *Port only*, *CEC only*, *Label, then port*, *Port, then label*, and the same pairs for the device's HDMI-CEC name (*CEC, then port*, *Port, then CEC*): what a pill shows of the port (`HDMI 2`, `AV 1`, `USB 1`), the name set on the TV for that input and the CEC name. The label modes fall back to the CEC name when no label is set, and the other way round. A pill drawn with the choice appears below the values. Missing label/CEC names fall back as before. Icons are chosen per input in its edit mode |
 | | Input heading | Port (default), Label or CEC; independent of the tile appearance, with the same fallback for missing names. Shown only while *Heading* is shown |
 | | Long input names | *Ellipsis* (default) or *Scroll*: a name wider than the 200 px a pill can take either ends in "…", or, while that tile is focused, scrolls slowly to its end and back |
+| | Light on inputs that are on | *On* (default) or off: a small light on each input whose device is on, looked at again every 3 s while the inputs are on screen. On means that the TV receives a picture from it, or that the device says so over HDMI-CEC. No light is not a promise that the device is off: some TVs do not tell |
 | On screen | Heading | Whether the big name of the focused item shows on Home and in *Apps* (System always shows it) |
 | | Key hints | The keys and what they do, on the bottom line: shown or hidden (the settings menu and editing favourites keep theirs) |
 | | Hide after | *Never* by default, or 3–60 seconds. The panel closes after that much inactivity outside Launcher settings; a key, click, wheel scroll or actual Magic Remote pointer movement starts the count again. Then the remote's keys go to what is on screen again. With the overlay the pointer stays visible when the panel hides |

@@ -23,8 +23,9 @@
         if (post) { xhr.setRequestHeader("Content-Type", "application/json"); xhr.send(JSON.stringify(body)); }
         else xhr.send();
     }
-    function loadInputs() {
+    function loadInputs(portsOnly) {
         http("/inputs", function(r) { setInputs(r.devices ? inputsFrom(r.devices) : []); });
+        if (portsOnly) return;
         http("/usb", function(r) { setUsb(r.devices ? usbFrom(r.devices) : []); });
     }
     QtObject {

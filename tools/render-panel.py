@@ -98,6 +98,11 @@ def inputs(spec):
             for i, (d, p) in enumerate(spec)]
 
 
+def live(spec, on):
+    """inputs(spec) with the devices at these places on."""
+    return [dict(d, on=i in on) for i, d in enumerate(inputs(spec))]
+
+
 def panel(app_dir):
     """The panel as a desktop Qt 6 can load it, plus Config.js and app icons."""
     q = (ROOT / "ui/Launcher.qml").read_text()
@@ -110,7 +115,8 @@ def panel(app_dir):
                     ("launchService", "catalog", "foregroundInfo", "localeService", "inputService", "updateService", "backupService"))
     # Counted, so a test can see the close-apps shortcut call its service.
     stubs += "    QtObject { id: closeAppsService; function callService(a) { shell.notice = 'closeAppsCalled'; } }\n"
-    stubs += "    function loadInputs() {}\n    function updateRun(step, channel) {}\n    function backupRun(step, data) {}\n    function restartHomebar() {}\n    function modeRun(mode) { shell.notice = 'mode:' + mode; }\n"
+    # Counted, so a test can see the inputs looked at again while the panel is up.
+    stubs += "    property int inputLoads: 0\n    function loadInputs(portsOnly) { inputLoads++; }\n    function updateRun(step, channel) {}\n    function backupRun(step, data) {}\n    function restartHomebar() {}\n    function modeRun(mode) { shell.notice = 'mode:' + mode; }\n"
     stubs += "    property var httpCalls: []\n    function http(pathname, done, failed, body) { httpCalls.push(pathname); }\n"
     stubs += "    function buttonLoadRun() {}\n    function buttonCaptureRun(id, fresh) {}\n    function buttonBindRun(code) {}\n    function buttonUnbindRun() {}\n"
     # Recorded, so a test can see which app the panel asked to uninstall.
@@ -215,6 +221,13 @@ def main():
             scene("home-shortcuts", page="home", selected=11, settings=dict(theme, homeActionOrder=["system", "apps", "closeApps"])),
             scene("home-shortcut-focus", page="home", selected=13),
             scene("home-shortcut-close", page="home", selected=11),
+            # Live inputs: a light on the devices that are on.
+            scene("home-live", page="home", selected=0, inputs=live(INPUTS, (0, 1))),
+            scene("home-live-focus", page="home", selected=8, inputs=live(INPUTS, (0, 1)), settings=dict(theme, levelRow=True)),
+            scene("home-live-icons", page="home", selected=0, inputs=live(INPUTS, (0, 1)), settings=dict(theme, inputText="icon")),
+            scene("inputs-live", page="inputs", selected=3, inputs=live(INPUTS, (0, 1))),
+            scene("home-shortcut-dark", page="home", selected=13, settings=dict(theme, homeDark=True)),
+            scene("system-dark", page="system", selected=4),
             scene("home-edit-fav", page="home", editFav=2),
             scene("home-edit-shortcut", page="home", settings=dict(theme), editAction=1),
             scene("home-edit-system", page="home", settings=dict(theme), editAction=2),
