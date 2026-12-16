@@ -119,7 +119,7 @@ cannot be removed. This changes the Home row only; it does not uninstall apps.
 | :--- | :--- |
 | Dark screen | See [Dark screen](#dark-screen) |
 | Sleep timer | The TV's own: off, or the minutes it offers |
-| Sound output | The outputs the TV lists as available now |
+| Sound output | The outputs the TV's audio service names; no tile when there is only one |
 | Picture mode | The modes the TV offers for what is on screen |
 | Panel light | OLED light, or the backlight on an LCD, in ten steps |
 

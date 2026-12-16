@@ -1,7 +1,7 @@
 // shared/quick.js: what the quick panel offers is what the TV describes, and a
 // change is checked against it at that moment; the server's /quick route too.
 const assert = require('assert'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
-const { Quick, parse, KEYS } = require('../shared/quick');
+const { Quick, parse, present, KEYS } = require('../shared/quick');
 const entry = (k) => KEYS.find((e) => e.key === k);
 const got = (k, v, dimension) => ({ returnValue: true, settings: { [k]: v }, dimension });
 const ext = (...v) => v.map((x) => (typeof x === 'object' ? x : { value: x, visible: true, active: true }));
@@ -23,11 +23,18 @@ for (const ui of [{ visible: false }, { active: false }]) assert.strictEqual(par
 for (const bad of [null, {}, { returnValue: false }, { returnValue: true, settings: {} }, got('backlight', { a: 1 }), got('backlight', 'x')]) assert.strictEqual(parse(entry('backlight'), bad, null), null);
 assert.strictEqual(parse(entry('backlight'), got('backlight', 40, { input: 'gallery' }), null), null);
 
+// The outputs described are all webOS knows: only those the audio service names
+// are offered, and one alone, or no answer, is no choice.
+const out = () => ({ key: 'soundOutput', value: 'tv_speaker', choices: ['tv_speaker', 'external_arc', 'headphone'] });
+assert.deepStrictEqual(present(out(), { returnValue: true, settingsSoundOutputs: ['tv_speaker', 'external_arc', 'unknown'] }).choices, ['tv_speaker', 'external_arc']);
+for (const a of [{ returnValue: true, soundOutput: 'tv_speaker', settingsSoundOutputs: ['tv_speaker'] }, { returnValue: true, soundOutput: 'tv_speaker' }, { returnValue: false }, null]) assert.strictEqual(present(out(), a), null);
+
 // A TV to write to.
-const tv = { sleepTimer: 'off', soundOutput: 'tv_speaker', pictureMode: 'cinema', backlight: '40', input: 'hdmi2', refuse: false, writes: [] };
+const tv = { sleepTimer: 'off', soundOutput: 'tv_speaker', pictureMode: 'cinema', backlight: '40', input: 'hdmi2', named: ['tv_speaker', 'external_arc'], refuse: false, writes: [] };
 const about = { sleepTimer: null, soundOutput: { arrayExt: ext('tv_speaker', 'external_arc') }, pictureMode: { arrayExt: ext('cinema', 'game') }, backlight: { range: { min: 0, max: 100 } } };
 const luna = (uri, p, done) => setImmediate(() => {
   const m = uri.split('/').pop(), k = p.keys && p.keys[0];
+  if (m === 'getSoundOutput') return done({ returnValue: true, soundOutput: tv.soundOutput, settingsSoundOutputs: tv.named });
   if (m === 'getSystemSettings') return done(got(k, tv[k], p.category === 'picture' ? { input: tv.input } : undefined));
   if (m === 'getSystemSettingDesc') return done(about[k] ? desc(k, about[k]) : { returnValue: false });
   assert.strictEqual(m, 'setSystemSettings'); tv.writes.push(p);
@@ -48,7 +55,8 @@ const write = (k, v, i) => new Promise((ok) => quick.write(k, v, i, ok));
     ['backlight', '4e1', 'hdmi2', 'value'], ['backlight', 60, 'hdmi2', 'setting'], ['energySaving', 'off', undefined, 'setting'], ['__proto__', 'x', undefined, 'setting'], ['pictureMode', 'game', 'hdmi1', 'input'], ['pictureMode', 'game', undefined, 'input']])
     assert.deepStrictEqual(await write(k, v, i), { ok: false, error: e }, k + ' ' + v);
   assert.strictEqual(tv.writes.length, 0);
-  tv.refuse = true; assert.deepStrictEqual(await write('soundOutput', 'external_arc'), { ok: false, error: 'refused' });
+  tv.named = ['tv_speaker']; assert.deepStrictEqual(await write('soundOutput', 'external_arc'), { ok: false, error: 'value' }); assert.strictEqual(tv.writes.length, 0);
+  tv.named = ['tv_speaker', 'external_arc']; tv.refuse = true; assert.deepStrictEqual(await write('soundOutput', 'external_arc'), { ok: false, error: 'refused' });
 
   // The route: loopback Host, and the panel's header for a change. No luna-send here, so nothing is offered.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quick-')), bin = path.join(dir, 'bin'); fs.mkdirSync(bin);

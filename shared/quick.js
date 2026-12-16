@@ -2,13 +2,16 @@
 // picture mode and panel light, read from and written to LG's settings service
 // with luna-send. What a setting may take is what this TV describes
 // (getSystemSettingDesc), never a list of our own, except the sleep timer's
-// where the TV describes none. A setting the TV does not have, hides or greys
+// where the TV describes none. The sound outputs it describes are all those
+// webOS knows, present or not (seen on a B4, webOS 10): only those the audio
+// service also names are offered, and with fewer than two there is no tile. A setting the TV does not have, hides or greys
 // out is left out. The picture's values belong to one input: read and written
 // without a dimension they are those of the picture on screen, and which
 // input that is goes along, so the panel can tell when it is another one.
 // Plain ES5: on webOS 4 this runs on node 0.12.
 'use strict';
 var SERVICE = 'luna://com.webos.settingsservice/';
+var AUDIO = 'luna://com.webos.service.audio/getSoundOutput';
 var KEYS = [
   {key: 'sleepTimer', category: 'time', values: ['off', '10', '30', '60', '90', '120']},
   {key: 'soundOutput', category: 'sound'},
@@ -62,6 +65,14 @@ function parse(entry, got, desc) {
   return out;
 }
 
+// The sound output with only what the audio service names, or null.
+function present(item, audio) {
+  var named = audio && audio.returnValue !== false && audio.settingsSoundOutputs;
+  if (!item || !Array.isArray(named)) return null;
+  item.choices = item.choices.filter(function (v) { return v === item.value || named.indexOf(v) >= 0; });
+  return item.choices.length > 1 ? item : null;
+}
+
 function allowed(item, value) {
   if (item.choices) return item.choices.indexOf(value) >= 0;
   var n = whole(value);
@@ -74,7 +85,11 @@ Quick.prototype.one = function (entry, done) {
   var luna = this.luna, ask = {category: entry.category, keys: [entry.key]};
   luna(SERVICE + 'getSystemSettings', ask, function (got) {
     if (!parse(entry, got, entry.values || entry.range ? null : {results: [{key: entry.key, values: {array: ['x']}}]})) return done(null);
-    luna(SERVICE + 'getSystemSettingDesc', ask, function (desc) { done(parse(entry, got, desc)); });
+    luna(SERVICE + 'getSystemSettingDesc', ask, function (desc) {
+      var item = parse(entry, got, desc);
+      if (!item || entry.key !== 'soundOutput') return done(item);
+      luna(AUDIO, {}, function (audio) { done(present(item, audio)); });
+    });
   });
 };
 Quick.prototype.read = function (done) {
@@ -114,4 +129,4 @@ function lunaSend(uri, params, done) {
   if (child.stdin) { child.stdin.on('error', function () {}); child.stdin.end(); }
 }
 
-module.exports = {Quick: Quick, parse: parse, allowed: allowed, lunaSend: lunaSend, KEYS: KEYS};
+module.exports = {Quick: Quick, parse: parse, allowed: allowed, present: present, lunaSend: lunaSend, KEYS: KEYS};
