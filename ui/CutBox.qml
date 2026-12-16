@@ -7,11 +7,14 @@ Item {
     property color color: "#000000"
     property color edgeColor: "transparent"
     property int edge: 0
+    // Its rectangles exist only while this is true: a tile has boxes for its
+    // focus and for the cut themes, most of them unused at any moment.
+    property bool built: true
     property int cut: Math.round(Math.min(width, height)*0.24)
 
-    Loader { anchors.fill: parent; active: box.edge > 0; sourceComponent: shape; onLoaded: { item.fill = Qt.binding(function() { return box.edgeColor; }); item.c = Qt.binding(function() { return box.cut; }); } }
+    Loader { anchors.fill: parent; active: box.built && box.edge > 0; sourceComponent: shape; onLoaded: { item.fill = Qt.binding(function() { return box.edgeColor; }); item.c = Qt.binding(function() { return box.cut; }); } }
     Loader {
-        anchors.fill: parent; anchors.margins: box.edge; sourceComponent: shape
+        anchors.fill: parent; anchors.margins: box.edge; active: box.built; sourceComponent: shape
         onLoaded: { item.fill = Qt.binding(function() { return box.color; }); item.c = Qt.binding(function() { return Math.max(0, box.cut - Math.round(box.edge*0.586)); }); }
     }
     Component {

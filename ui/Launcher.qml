@@ -58,6 +58,10 @@ FocusScope {
     // The settings menu is a large subtree, built on its first use (or in the
     // first quiet moment) so the panel itself comes up at once.
     property bool menuLoaded: false
+    // All applications likewise: both are built when they are opened and
+    // dropped once the panel has closed (releaseTimer), so a panel that waits
+    // hidden holds the Home row and little else.
+    property bool appsLoaded: false
     // The rail's sources and shortcuts are edited like favourites: hold OK or
     // YELLOW, ← → moves, two ▼ presses take it off the row.
     property int editSourceIndex: -1
@@ -2100,15 +2104,17 @@ FocusScope {
         }
     }
     Loader { id: store; source: "FavouriteStore.qml"; onLoaded: { shell.loadFavourites(); shell.loadSettings(); shell.loadExtras(); } }
-    // Build the settings menu quietly a moment after the panel appears, so
-    // opening Launcher settings the first time is as quick as later ones.
+    // What was opened and is of no use to a closed panel is dropped, after its
+    // fade and after a moment in which it is often opened again.
     Timer {
-        interval: 2500; running: shell.foreground && !shell.menuLoaded
-        onTriggered: shell.menuLoaded = true
+        id: releaseTimer
+        interval: 5000; running: !shell.foreground && (shell.menuLoaded || shell.appsLoaded)
+        onTriggered: { shell.menuLoaded = false; shell.appsLoaded = false; gc(); }
     }
     onPageChanged: {
         pendingRemoval = "";
         cutKick();
+        if (page === "apps") appsLoaded = true;
         if (page === "settings") { menuLoaded = true; inactivityTimer.stop(); } else noteActivity();
         noteMenuKey();
     }
@@ -2944,7 +2950,7 @@ FocusScope {
             anchors.right: parent.right; anchors.rightMargin: shell.margin; y: shell.px(32)
             width: Math.round(statusRow.width + shell.px(48)); height: Math.max(shell.px(56), statusRow.height + shell.px(22)); radius: shell.px(18)
             color: shell.cut ? "transparent" : shell.surface; border.width: shell.cut ? 0 : 1; border.color: shell.theme.surfaceEdge
-            CutBox { visible: shell.cut; anchors.fill: parent; color: shell.surface }
+            CutBox { visible: shell.cut; built: shell.cut; anchors.fill: parent; color: shell.surface }
             Row {
                 id: statusRow
                 anchors.centerIn: parent; spacing: shell.px(18)
@@ -3004,7 +3010,7 @@ FocusScope {
             x: shell.margin; y: shell.px(32)
             width: Math.round(weatherRow.width + shell.px(48)); height: Math.max(shell.px(56), weatherRow.height + shell.px(22)); radius: shell.px(18)
             color: shell.cut ? "transparent" : shell.surface; border.width: shell.cut ? 0 : 1; border.color: shell.theme.surfaceEdge
-            CutBox { visible: shell.cut; anchors.fill: parent; color: shell.surface }
+            CutBox { visible: shell.cut; built: shell.cut; anchors.fill: parent; color: shell.surface }
             Row {
                 id: weatherRow
                 anchors.centerIn: parent; spacing: shell.px(12)
@@ -3170,8 +3176,8 @@ FocusScope {
                 Behavior on scale { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
                 Rectangle { visible: cell.chosen && !shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(14); height: width; radius: cell.corner+shell.px(7); color: cell.editing ? shell.warning : shell.theme.ring }
                 Rectangle { visible: cell.chosen && !shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(8); height: width; radius: cell.corner+shell.px(4); color: shell.theme.gap }
-                CutBox { visible: cell.chosen && shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(16); height: width; color: cell.editing ? shell.warning : shell.theme.ring; scale: 1 + 0.16*(1 - shell.cutEase(shell.cutPulse/0.45)); opacity: shell.cutEase(shell.cutPulse/0.3) }
-                CutBox { visible: cell.chosen && shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(8); height: width; color: shell.theme.gap }
+                CutBox { visible: cell.chosen && shell.cut; built: cell.chosen && shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(16); height: width; color: cell.editing ? shell.warning : shell.theme.ring; scale: 1 + 0.16*(1 - shell.cutEase(shell.cutPulse/0.45)); opacity: shell.cutEase(shell.cutPulse/0.3) }
+                CutBox { visible: cell.chosen && shell.cut; built: cell.chosen && shell.cut; anchors.centerIn: parent; width: cell.size+shell.px(8); height: width; color: shell.theme.gap }
                 // Monochrome icons: the tile is drawn as the shortcut and input
                 // tiles are, their colour with their outline (none while
                 // focused, as theirs), and the icon sits inside the outline.
@@ -3182,7 +3188,7 @@ FocusScope {
                     border.width: cell.outline; border.color: shell.chipEdge
                 }
                 CutBox {
-                    visible: shell.cut; anchors.fill: parent
+                    built: shell.cut; visible: shell.cut; anchors.fill: parent
                     color: shell.monoIcons === "off" ? shell.theme.tile : cell.chosen ? shell.theme.focus : shell.chip
                     edge: cell.outline; edgeColor: shell.chipEdge
                 }
@@ -3199,7 +3205,7 @@ FocusScope {
                     sourceSize.width: 2*cell.size; sourceSize.height: 2*cell.size
                 }
                 Rectangle { id: corners; anchors.fill: parent; radius: cell.corner; visible: false }
-                CutBox { id: cutCorners; anchors.fill: parent; visible: false; color: "#ffffff" }
+                CutBox { id: cutCorners; built: shell.cut; anchors.fill: parent; visible: false; color: "#ffffff" }
                 // AMOLED: the icon in greys, one pass over the tile only, and
                 // only while such a theme is on.
                 Loader {
@@ -3363,8 +3369,8 @@ FocusScope {
                 Behavior on scale { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
                 Rectangle { visible: glyphCell.chosen && !shell.cut; anchors.centerIn: parent; width: glyphCell.size+shell.px(14); height: width; radius: glyphCell.corner+shell.px(7); color: glyphCell.editing ? shell.warning : shell.theme.ring }
                 Rectangle { visible: glyphCell.chosen && !shell.cut; anchors.centerIn: parent; width: glyphCell.size+shell.px(8); height: width; radius: glyphCell.corner+shell.px(4); color: shell.theme.gap }
-                CutBox { visible: glyphCell.chosen && shell.cut; anchors.centerIn: parent; width: glyphCell.size+shell.px(16); height: width; color: glyphCell.editing ? shell.warning : shell.theme.ring; scale: 1 + 0.16*(1 - shell.cutEase(shell.cutPulse/0.45)); opacity: shell.cutEase(shell.cutPulse/0.3) }
-                CutBox { visible: glyphCell.chosen && shell.cut; anchors.centerIn: parent; width: glyphCell.size+shell.px(8); height: width; color: shell.theme.gap }
+                CutBox { visible: glyphCell.chosen && shell.cut; built: glyphCell.chosen && shell.cut; anchors.centerIn: parent; width: glyphCell.size+shell.px(16); height: width; color: glyphCell.editing ? shell.warning : shell.theme.ring; scale: 1 + 0.16*(1 - shell.cutEase(shell.cutPulse/0.45)); opacity: shell.cutEase(shell.cutPulse/0.3) }
+                CutBox { visible: glyphCell.chosen && shell.cut; built: glyphCell.chosen && shell.cut; anchors.centerIn: parent; width: glyphCell.size+shell.px(8); height: width; color: shell.theme.gap }
                 Rectangle {
                     visible: !shell.cut
                     anchors.fill: parent; radius: glyphCell.corner
@@ -3373,7 +3379,7 @@ FocusScope {
                     Behavior on color { ColorAnimation { duration: shell.dur(180) } }
                 }
                 CutBox {
-                    visible: shell.cut; anchors.fill: parent
+                    built: shell.cut; visible: shell.cut; anchors.fill: parent
                     color: glyphCell.chosen ? shell.theme.focus : shell.chip
                     edge: glyphCell.chosen ? 0 : shell.px(2); edgeColor: shell.chipEdge
                 }
@@ -3441,7 +3447,7 @@ FocusScope {
                 color: shell.cut ? "transparent" : chosen ? shell.theme.focus : shell.chip
                 border.width: chosen || shell.cut ? 0 : 1; border.color: shell.chipEdge
                 CutBox {
-                    visible: shell.cut; anchors.fill: parent
+                    built: shell.cut; visible: shell.cut; anchors.fill: parent
                     color: pill.chosen ? shell.theme.focus : shell.chip
                     edge: pill.chosen ? 0 : shell.px(2); edgeColor: shell.chipEdge
                 }
@@ -3605,8 +3611,8 @@ FocusScope {
                 Behavior on scale { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
                 Rectangle { visible: tvCell.chosen && !shell.cut; anchors.centerIn: parent; width: tvCell.size+shell.px(14); height: width; radius: tvCell.corner+shell.px(7); color: tvCell.editing ? shell.warning : shell.theme.ring }
                 Rectangle { visible: tvCell.chosen && !shell.cut; anchors.centerIn: parent; width: tvCell.size+shell.px(8); height: width; radius: tvCell.corner+shell.px(4); color: shell.theme.gap }
-                CutBox { visible: tvCell.chosen && shell.cut; anchors.centerIn: parent; width: tvCell.size+shell.px(16); height: width; color: tvCell.editing ? shell.warning : shell.theme.ring; scale: 1 + 0.16*(1 - shell.cutEase(shell.cutPulse/0.45)); opacity: shell.cutEase(shell.cutPulse/0.3) }
-                CutBox { visible: tvCell.chosen && shell.cut; anchors.centerIn: parent; width: tvCell.size+shell.px(8); height: width; color: shell.theme.gap }
+                CutBox { visible: tvCell.chosen && shell.cut; built: tvCell.chosen && shell.cut; anchors.centerIn: parent; width: tvCell.size+shell.px(16); height: width; color: tvCell.editing ? shell.warning : shell.theme.ring; scale: 1 + 0.16*(1 - shell.cutEase(shell.cutPulse/0.45)); opacity: shell.cutEase(shell.cutPulse/0.3) }
+                CutBox { visible: tvCell.chosen && shell.cut; built: tvCell.chosen && shell.cut; anchors.centerIn: parent; width: tvCell.size+shell.px(8); height: width; color: shell.theme.gap }
                 Rectangle {
                     visible: !shell.cut
                     anchors.fill: parent; radius: tvCell.corner
@@ -3615,7 +3621,7 @@ FocusScope {
                     Behavior on color { ColorAnimation { duration: shell.dur(180) } }
                 }
                 CutBox {
-                    visible: shell.cut; anchors.fill: parent
+                    built: shell.cut; visible: shell.cut; anchors.fill: parent
                     color: tvCell.chosen ? shell.theme.focus : shell.chip
                     edge: tvCell.chosen ? 0 : shell.px(2); edgeColor: shell.chipEdge
                 }
@@ -3938,7 +3944,7 @@ FocusScope {
                     z: item && item.chosen ? 2 : 0
                     // Only the rows on screen and the next one are built; a long
                     // list is not a long wait, nor a hundred icons in memory.
-                    active: row >= appGrid.firstRow-1 && row <= appGrid.firstRow+2
+                    active: shell.appsLoaded && row >= appGrid.firstRow-1 && row <= appGrid.firstRow+2
                     property int tileSize: shell.appIconSize
                     sourceComponent: appTile
                     onLoaded: { item.entry=modelData; item.navIndex=index; }
@@ -3998,7 +4004,7 @@ FocusScope {
             visible: page === "system"
             x: shell.margin; y: shell.railY + Math.round((shell.tile - shell.appIconSize)/2); spacing: shell.gap
             Repeater {
-                model: shell.tools
+                model: page === "system" ? shell.tools : []
                 Loader {
                     property int glyphSize: shell.appIconSize
                     sourceComponent: glyphTile; z: item && item.chosen ? 2 : 0
@@ -4032,7 +4038,7 @@ FocusScope {
                         border.width: quickCell.chosen ? 0 : 1; border.color: shell.chipEdge
                     }
                     CutBox {
-                        visible: shell.cut; anchors.fill: parent
+                        built: shell.cut; visible: shell.cut; anchors.fill: parent
                         color: quickCell.chosen ? shell.theme.focus : shell.chip
                         edge: quickCell.chosen ? 0 : shell.px(2); edgeColor: shell.chipEdge
                     }
@@ -4085,8 +4091,7 @@ FocusScope {
         // applies at once: the menu itself is the preview) and OK or left
         // come back; BACK closes the menu.
         // Launcher settings is a large subtree: it is built when the menu is
-        // first opened, or during the first quiet moment, so showing the panel
-        // on HOME never waits for it.
+        // opened and dropped once the panel has closed.
         Loader {
             id: menuLoader
             active: shell.menuLoaded
@@ -4802,7 +4807,7 @@ FocusScope {
                 Grid {
                     columns: 10; spacing: placeCard.keyGap
                     Repeater {
-                        model: 30
+                        model: shell.placePicker ? 30 : 0
                         Rectangle {
                             readonly property string k: shell.placeKeys[index]
                             readonly property bool lit: shell.placeResultIndex < 0 && shell.placeKeyIndex === index
