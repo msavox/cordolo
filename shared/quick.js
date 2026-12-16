@@ -3,7 +3,7 @@
 // with luna-send. What a setting may take is what this TV describes
 // (getSystemSettingDesc), never a list of our own, except the sleep timer's
 // where the TV describes none. The sound outputs it describes are all those
-// webOS knows, present or not (seen on a B4, webOS 10): only those the audio
+// webOS knows, present or not (seen on a B4, webOS 11): only those the audio
 // service also names are offered, and with fewer than two there is no tile. A setting the TV does not have, hides or greys
 // out is left out. The picture's values belong to one input: read and written
 // without a dimension they are those of the picture on screen, and which
@@ -119,14 +119,26 @@ Quick.prototype.write = function (key, value, input, done) {
 };
 
 // luna-send, as root: the one way that is the same on every webOS here.
+// Its stdin is /dev/null: on a pipe that is closed it leaves before the answer
+// (seen on webOS 11, exit code 0 and nothing printed), on an open one it may wait.
 function lunaSend(uri, params, done) {
-  var child = require('child_process').execFile('luna-send', ['-n', '1', uri, JSON.stringify(params)], {timeout: 5000}, function (err, stdout) {
+  var text = '', over = false, child;
+  function end() {
+    if (over) return;
+    over = true;
+    clearTimeout(timer);
     var answer = null;
-    try { answer = JSON.parse(String(stdout || '')); } catch (e) {}
+    try { answer = JSON.parse(text); } catch (e) {}
     done(answer);
-  });
-  // It waits on an open stdin.
-  if (child.stdin) { child.stdin.on('error', function () {}); child.stdin.end(); }
+  }
+  var timer = setTimeout(function () { if (child) child.kill(); end(); }, 5000);
+  try {
+    child = require('child_process').spawn('luna-send', ['-n', '1', uri, JSON.stringify(params)], {stdio: ['ignore', 'pipe', 'ignore']});
+  } catch (e) { return end(); }
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', function (d) { text += d; });
+  child.on('error', end);
+  child.on('close', end);
 }
 
 module.exports = {Quick: Quick, parse: parse, allowed: allowed, present: present, lunaSend: lunaSend, KEYS: KEYS};

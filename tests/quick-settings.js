@@ -58,9 +58,9 @@ const write = (k, v, i) => new Promise((ok) => quick.write(k, v, i, ok));
   tv.named = ['tv_speaker']; assert.deepStrictEqual(await write('soundOutput', 'external_arc'), { ok: false, error: 'value' }); assert.strictEqual(tv.writes.length, 0);
   tv.named = ['tv_speaker', 'external_arc']; tv.refuse = true; assert.deepStrictEqual(await write('soundOutput', 'external_arc'), { ok: false, error: 'refused' });
 
-  // The route: loopback Host, and the panel's header for a change. No luna-send here, so nothing is offered.
+  // The route: loopback Host, and the panel's header for a change. This luna-send, like a TV's, answers only with /dev/null as its stdin.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quick-')), bin = path.join(dir, 'bin'); fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, 'luna-send'), '#!/bin/sh\ncat >/dev/null\ncase "$3" in */getSystemSettings) case "$4" in *sleepTimer*) echo \'{"returnValue":true,"settings":{"sleepTimer":"off"}}\';; *) echo \'{"returnValue":false}\';; esac;; */setSystemSettings) echo "$4" > "' + dir + '/wrote"; echo \'{"returnValue":true}\';; *) echo \'{"returnValue":false}\';; esac\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'luna-send'), '#!/bin/sh\n[ -c /dev/stdin ] || exit 0\ncase "$3" in */getSystemSettings) case "$4" in *sleepTimer*) echo \'{"returnValue":true,"settings":{"sleepTimer":"off"}}\';; *) echo \'{"returnValue":false}\';; esac;; */setSystemSettings) echo "$4" > "' + dir + '/wrote"; echo \'{"returnValue":true}\';; *) echo \'{"returnValue":false}\';; esac\n', { mode: 0o755 });
   process.env.PATH = bin + ':' + process.env.PATH;
   const setup = require('../shared/setup'), server = setup.start(dir);
   await new Promise((ok, no) => { server.on('listening', ok); server.on('error', no); });
