@@ -37,6 +37,8 @@ way; its documentation, in [docs](docs/README.md), applies here.
   </tr>
 </table>
 
+- **Quick panel**: ▲ on the Home row for the sleep timer, the sound output, the
+  picture mode, the panel light and *Dark screen*, without leaving what is on.
 - **Live inputs** (*Inputs → Light on inputs that are on*): a small light on
   each input whose device is on, as far as the TV can tell. Behind a receiver,
   the input is named after the device in use rather than the receiver.

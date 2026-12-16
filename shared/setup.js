@@ -8,7 +8,8 @@
 //     the place up with Open-Meteo's geocoding itself;
 //   - the address of that page as a QR code, which the panel draws.
 // The panel asks on 127.0.0.1 alone (/info, /weather, /stats: the load of the
-// TV for the status chip, stats.js; /panel-log). The page and its
+// TV for the status chip, stats.js; /quick: the quick panel's settings,
+// quick.js; /panel-log). The page and its
 // calls (/place) answer anyone on the network who has the token from the
 // code, which is new each time the server starts. Only the place is kept, in
 // weather.json in the folder given. Plain ES5 over plain HTTP: on webOS 4 this
@@ -23,6 +24,7 @@ var urlModule = require('url');
 var qr = require('./qr');
 var guard = require('./guard');
 var stats = require('./stats');
+var quick = require('./quick');
 
 var PORT = 8898;
 var WEATHER_TTL = 15 * 60 * 1000;
@@ -37,6 +39,8 @@ function start(base) {
   var auto = null, autoAt = 0, autoWaiting = null;
   var cache = {};
   var sampler = new stats.Sampler(function (file) { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return ''; } });
+
+  var quickSettings = new quick.Quick(quick.lunaSend);
 
   function getJSON(url, done) {
     var finished = false;
@@ -184,6 +188,18 @@ function start(base) {
       }
       if (url.pathname === '/stats' && isLocal(req) && guard.hostOk(req, PORT)) {
         return send(res, 200, sampler.sample());
+      }
+      // The quick panel: read, or one setting changed, which only the panel
+      // may ask for (loopback, its header).
+      if (url.pathname === '/quick' && isLocal(req) && guard.hostOk(req, PORT)) {
+        if (req.method === 'GET') return quickSettings.read(function (r) { send(res, 200, r); });
+        if (req.method !== 'POST' || !guard.marked(req)) return send(res, 403, {ok: false, error: 'header'});
+        return readBody(req, function (text) {
+          var b = null;
+          try { b = JSON.parse(text); } catch (e) {}
+          if (!b || typeof b !== 'object') return send(res, 400, {ok: false, error: 'setting'});
+          quickSettings.write(String(b.key || ''), b.value, b.input, function (r) { send(res, 200, r); });
+        });
       }
       if (url.pathname === '/weather' && isLocal(req) && guard.hostOk(req, PORT)) {
         return weather(query.units === 'f' ? 'f' : 'c', function (w) { send(res, 200, w); });

@@ -1,6 +1,7 @@
 # Using the launcher
 
 - [Home](#home)
+- [Quick panel](#quick-panel)
 - [Favourites](#favourites)
 - [Hiding apps and inputs](#hiding-apps-and-inputs)
 - [Apps](#apps)
@@ -109,6 +110,26 @@ shows a red warning below it; press DOWN again to remove it from the row. Moving
 left/right, opening the icon picker or ending edit mode cancels the warning.
 Holding DOWN does not confirm via key auto-repeat. The System/settings tile
 cannot be removed. This changes the Home row only; it does not uninstall apps.
+
+## Quick panel
+
+▲ on the Home row opens it; ▼ or BACK goes back to the row.
+
+| Tile | What it does |
+| :--- | :--- |
+| Dark screen | See [Dark screen](#dark-screen) |
+| Sleep timer | The TV's own: off, or the minutes it offers |
+| Sound output | The outputs the TV lists as available now |
+| Picture mode | The modes the TV offers for what is on screen |
+| Panel light | OLED light, or the backlight on an LCD, in ten steps |
+
+OK on a tile shows its values, with a mark under the one in use; OK on a value
+sets it and stays there, BACK goes back. The values are those the TV describes:
+a setting it does not have, hides or greys out has no tile.
+
+The TV keeps the picture mode and the panel light for each input. When it
+answers for an input other than the one on screen, those two tiles are left
+out, so that a change does not land on another input.
 
 ## Favourites
 

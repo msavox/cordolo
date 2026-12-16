@@ -491,7 +491,7 @@ FocusScope {
     NumberAnimation { id: cutPulseRun; target: shell; property: "cutPulse"; from: 0; to: 1; duration: shell.dur(520) }
     function cutKick() { if (cut && dur(1) > 0 && foreground) cutPulseRun.restart(); else { cutPulseRun.stop(); cutPulse = 1; } }
     // Places on the page now, for the tag's count.
-    readonly property int placesCount: page === "home" ? favSlots + sourceCount + homeActions.length : page === "apps" ? apps.length : page === "inputs" ? allSources.length : tools.length
+    readonly property int placesCount: page === "home" ? favSlots + sourceCount + homeActions.length : page === "apps" ? apps.length : page === "inputs" ? allSources.length : page === "quick" ? quickTiles.length : tools.length
     function two(n) { return n < 10 ? "0" + n : String(n); }
     readonly property int margin: px(96)
     readonly property int tile: px(120)
@@ -617,7 +617,7 @@ FocusScope {
     // tile, so when the rail squeezes them (longer pills or more shortcuts on
     // the right) their top edge moves down: the name follows by that much and
     // keeps the same distance to the icons.
-    readonly property bool showTitle: settings.title !== false || page === "system"
+    readonly property bool showTitle: settings.title !== false || page === "system" || page === "quick"
     readonly property int railContent: Math.max(favSlots > 0 ? favouriteTile : 0, sourceCount > 0 ? Math.round(sourceBaseHeight*sourceZoom) : 0, actionSize)
     // While a tile is edited its arrows stand 40 px above it, where a lowered
     // name and its help line would run into them: the name stays up then,
@@ -628,7 +628,7 @@ FocusScope {
         ? Math.round((sources[editSourceIndex].kind === "tv" ? tvTileSize : sourceBaseHeight)*sourceZoom)
         : editIndex >= 0 ? (favouriteTile > 90*u ? 0 : favouriteTile) : actionSize
     readonly property int editRaise: Math.max(0, px(28) - Math.round((tile - editedHeight)/2))
-    readonly property int favouriteLift: page === "home" ? (railEditing ? -editRaise : Math.round((tile - railContent)/2)) : page === "system" ? Math.round((tile - appIconSize)/2) : 0
+    readonly property int favouriteLift: page === "home" ? (railEditing ? -editRaise : Math.round((tile - railContent)/2)) : page === "system" ? Math.round((tile - appIconSize)/2) : page === "quick" ? Math.round((tile - quickHeight)/2) : 0
     readonly property int heroBaseline: height - (page === "apps" ? px(380) - appDrop : px(238) - favouriteLift) - (showTitle ? (hero.sub ? pt(36) : 0) : px(20))
     readonly property var hero: heroFor(page, selected, apps, favourites, editIndex, launching, message, notice, tools, sources, iconColors)
     readonly property var hints: hintsFor(page, selected, favouriteKeys, editIndex, lang, updateInfo, pane, valueIndex, hiddenInputs)
@@ -1224,6 +1224,9 @@ FocusScope {
         } else if (currentPage === "inputs") {
             var listed = allSources[index] || {title: ""};
             h = {title: sourceHeading(listed), sub: listed.hidden ? t("off_row_sub") : "", color: neutral};
+        } else if (currentPage === "quick") {
+            var quick = quickTiles[index] || {title: ""};
+            h = {title: quickKey !== "" ? t("quick_" + quickKey) : quick.title, sub: "", color: neutral};
         } else if (currentPage === "system") {
             var tool = toolList[index] || {title: ""};
             h = {title: tool.title, sub: "", color: neutral};
@@ -1275,6 +1278,8 @@ FocusScope {
             return [hint([ok], t("hint_open")), hint([hold, yellow], listedSource && !listedSource.hidden ? t("hint_remove_row") : t("hint_add_row")),
                     hint([back], t("hint_favourites"))];
         }
+        if (currentPage === "quick" && quickKey !== "") return [hint([ok], t("hint_choose")), hint([back], t("hint_done"))];
+        if (currentPage === "quick") return [hint([ok], index === 0 ? t("hint_open") : t("hint_change")), hint([hintKey("▼"), back], t("hint_favourites"))];
         if (currentPage === "system") return [hint([ok], t("hint_open")), hint([back], t("hint_favourites"))];
         if (currentPage === "settings") {
             if (currentPane === 1 && valueToggles) {
@@ -1299,16 +1304,18 @@ FocusScope {
             editHints.push(hint([ok], t("hint_done")));
             return editHints;
         }
-        if (favAt(index) >= 0 && favAt(index) < keys.length) return [hint([ok], t("hint_open")), hint([hold, yellow], t("hint_edit_favs"))];
-        if (isAddTile(index)) return [hint([ok], t("hint_open"))];   // the "Add favourites" tile
+        // UP on the row: the quick panel.
+        var up = hint([hintKey("▲")], t("hint_quick"));
+        if (favAt(index) >= 0 && favAt(index) < keys.length) return [hint([ok], t("hint_open")), hint([hold, yellow], t("hint_edit_favs")), up];
+        if (isAddTile(index)) return [hint([ok], t("hint_open")), up];   // the "Add favourites" tile
         // A source (Live TV, an input): opened with OK, edited exactly like a
         // favourite with hold OK or YELLOW.
         if (sourceAt(index) >= 0)
-            return [hint([ok], t("hint_open")), hint([hold, yellow], t("hint_edit_inputs"))];
+            return [hint([ok], t("hint_open")), hint([hold, yellow], t("hint_edit_inputs")), up];
         // A shortcut (Apps, System, the close-apps action), edited the same way.
         var homeAction = homeActions[actionAt(index)];
         var actionHints = homeAction && homeAction.action === "closeApps" && settings.closeAppsMode !== "memory" ? [hint([ok], t("hint_close"))] : [hint([ok], t("hint_open"))];
-        actionHints.push(hint([hold, yellow], t("hint_edit_shortcuts")));
+        actionHints.push(hint([hold, yellow], t("hint_edit_shortcuts")), up);
         return actionHints;
     }
 
@@ -1803,6 +1810,8 @@ FocusScope {
         }
         if (item.action === "closeApps") { runCloseApps(); return; }
         if (item.action === "dark") { startDark(); return; }
+        if (item.action === "quick") { quickKey = item.id; selected = quickChosen(); return; }
+        if (item.action === "quickValue") { quickSet(item.id); return; }
         if (item.action === "apps" || item.action === "system" || item.action === "inputs") {
             page = item.action; selected = 0; return;
         }
@@ -1820,6 +1829,7 @@ FocusScope {
         if (page === "apps") return apps[index];
         if (page === "system") return tools[index];
         if (page === "inputs") return allSources[index];
+        if (page === "quick") return quickTiles[index];
         if (page === "settings") return settingsItems[index];
         if (isAddTile(index)) return addFavouritesTile;
         if (favAt(index) >= 0) return favourites[favAt(index)];
@@ -1918,8 +1928,12 @@ FocusScope {
             else return false;
             return true;
         }
-        var count = page === "home" ? favSlots+sourceCount+homeActions.length : page === "apps" ? apps.length : page === "inputs" ? allSources.length : tools.length;
+        var count = page === "home" ? favSlots+sourceCount+homeActions.length : page === "apps" ? apps.length : page === "inputs" ? allSources.length : page === "quick" ? quickTiles.length : tools.length;
         var columns = page === "apps" ? appColumns : count;
+        // The quick panel is above the Home row: UP goes into it, DOWN or BACK
+        // out again, from a setting's values first to the settings.
+        if (page === "home" && key === Qt.Key_Up) { openQuick(); return true; }
+        if (page === "quick" && (key === Qt.Key_Down || isBack(key))) { leaveQuick(); return true; }
         if (key === Qt.Key_Left) { if (selected % columns > 0) selected--; }
         else if (key === Qt.Key_Right) { if (selected % columns < columns-1 && selected+1 < count) selected++; }
         else if (key === Qt.Key_Up) { if (selected-columns >= 0) selected -= columns; }
@@ -2678,6 +2692,130 @@ FocusScope {
             launching = true; launchTimeout.restart();
             launchService.callService({id: "com.palm.app.settings", params: {target: "MemoryOptimizer"}, reason: "launcher"});
         } else closeAppsService.callService({});
+    }
+
+    // The quick panel: Dark screen and the TV's own settings most often wanted,
+    // read when it opens (shared/quick.js). quickKey is the setting whose
+    // values show in place of the settings, "" for the settings themselves.
+    property var quickInfo: []
+    property string quickKey: ""
+    property bool quickBusy: false
+    property int quickFrom: 0
+    readonly property int quickHeight: Math.max(px(76), pt(19)*2 + px(34))
+    // The picture's values belong to one input. Where the TV answers for
+    // another than the one on screen they are left out, so that a change
+    // never lands on an input nobody is looking at.
+    function quickUsable(item) {
+        var at = /^com\.webos\.app\.hdmi(\d)$/.exec(nowId);
+        return item.input === undefined || !at || item.input === "hdmi" + at[1];
+    }
+    readonly property var quickShown: quickInfo.filter(quickUsable)
+    readonly property var quickTiles: quickTilesFor(quickShown, quickKey, lang)
+    function quickItem(key) {
+        for (var i=0; i<quickShown.length; i++) if (quickShown[i].key === key) return quickShown[i];
+        return null;
+    }
+    function quickTilesFor(list, key, language) {
+        var out = [], i, item = null;
+        if (key === "") {
+            out.push({id: "dark", action: "dark", title: t("dark_title"), sub: "", on: false});
+            for (i=0; i<list.length; i++)
+                out.push({id: list[i].key, action: "quick", title: t("quick_" + list[i].key), sub: quickLabel(list[i], list[i].value), on: false});
+            return out;
+        }
+        for (i=0; i<list.length; i++) if (list[i].key === key) item = list[i];
+        if (!item) return out;
+        var values = item.choices || quickSteps(item);
+        for (i=0; i<values.length; i++)
+            out.push({id: values[i], action: "quickValue", title: quickLabel(item, values[i]), sub: "", on: values[i] === item.value});
+        return out;
+    }
+    // A range as ten steps, with the value it has now among them.
+    function quickSteps(item) {
+        var out = [], now = Number(item.value);
+        for (var i=0; i<=10; i++) out.push(Math.round(item.min + (item.max - item.min)*i/10));
+        if (out.indexOf(now) < 0) out.push(now);
+        out.sort(function(a, b) { return a - b; });
+        return out.filter(function(v, at) { return out.indexOf(v) === at; }).map(String);
+    }
+    function quickSpelled(id) {
+        var s = id.replace(/_/g, " ").replace(/([a-z])([A-Z0-9])/g, "$1 $2");
+        return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+    // LG's ids as people read them; one not known here is spelled out.
+    function quickLabel(item, id) {
+        if (item.key === "sleepTimer") return id === "off" ? t("quick_off") : /^\d+$/.test(id) ? Strings.format(t("quick_minutes"), {n: id}) : quickSpelled(id);
+        if (item.key === "soundOutput") {
+            var both = /^tv_speaker_(.+)$/.exec(id);
+            if (both) return t("snd_tv") + " + " + quickLabel(item, both[1]);
+            if (id === "tv_speaker" || id === "internal") return t("snd_tv");
+            if (id === "external_arc") return "HDMI ARC";
+            if (id === "external_optical" || id === "optical") return t("snd_optical");
+            if (id === "bt_soundbar" || id === "bluetooth") return "Bluetooth";
+            if (id === "headphone") return t("snd_headphone");
+            return quickSpelled(id);
+        }
+        if (item.key === "pictureMode") {
+            var range = /^(dolbyHdr|hdr)(?=[A-Z])/.exec(id), base = range ? id.charAt(range[0].length).toLowerCase() + id.slice(range[0].length + 1) : id;
+            var name = quickModeName(base);
+            // The range is named only where the TV offers the same mode twice.
+            var twin = (item.choices || []).some(function(c) {
+                return c !== id && c.replace(/^(dolbyHdr|hdr)(?=[A-Z])/, "").toLowerCase() === base.toLowerCase();
+            });
+            return range && twin ? (range[0] === "hdr" ? "HDR " : "Dolby Vision ") + name : name;
+        }
+        return id;
+    }
+    function quickModeName(base) {
+        if (base === "normal") base = "standard";
+        if (["vivid", "standard", "eco", "cinema", "sports", "game", "personalized"].indexOf(base) >= 0) return t("pic_" + base);
+        if (base === "cinemaBright" || base === "cinemaHome") return t("pic_cinema") + (base === "cinemaHome" ? " Home" : " Bright");
+        if (base === "filmMaker") return "Filmmaker";
+        if (base === "expert1") return "ISF Expert 1";
+        if (base === "expert2") return "ISF Expert 2";
+        return quickSpelled(base);
+    }
+    function openQuick() {
+        quickFrom = selected; quickKey = ""; page = "quick"; selected = 0;
+        loadQuick();
+    }
+    function leaveQuick() {
+        if (quickKey !== "") {
+            var key = quickKey;
+            quickKey = ""; selected = 0;
+            for (var i=0; i<quickTiles.length; i++) if (quickTiles[i].id === key) selected = i;
+            return;
+        }
+        page = "home"; selected = Math.min(quickFrom, placesCount - 1);
+    }
+    function quickChosen() {
+        for (var i=0; i<quickTiles.length; i++) if (quickTiles[i].on) return i;
+        return 0;
+    }
+    // An answer that takes away what is focused goes back to the settings.
+    function quickTake(list) {
+        var held = quickKey !== "" || page !== "quick" || !quickTiles[selected] ? "" : quickTiles[selected].id;
+        quickInfo = list;
+        if (page !== "quick") return;
+        if (quickKey !== "" && !quickItem(quickKey)) { quickKey = ""; selected = 0; }
+        if (held !== "") for (var i=0; i<quickTiles.length; i++) if (quickTiles[i].id === held) { selected = i; return; }
+        selected = Math.max(0, Math.min(selected, quickTiles.length - 1));
+    }
+    function loadQuick() {
+        setupGet("/quick", function(r) {
+            if (r && r.ok && r.items) quickTake(r.items);
+            else if (page === "quick") message = t("quick_unread");
+        });
+    }
+    function quickSet(id) {
+        var item = quickItem(quickKey);
+        if (!item || quickBusy) return;
+        quickBusy = true; message = "";
+        setupPost("/quick", {key: item.key, value: id, input: item.input}, function(r) {
+            quickBusy = false;
+            if (r && r.ok && r.items) quickTake(r.items);
+            else if (page === "quick") message = t("quick_failed");
+        });
     }
 
     // Dark screen: the whole screen black, over whatever app is on, whose sound
@@ -3865,6 +4003,68 @@ FocusScope {
                     property int glyphSize: shell.appIconSize
                     sourceComponent: glyphTile; z: item && item.chosen ? 2 : 0
                     onLoaded: { item.entry=modelData; item.navIndex=index; }
+                }
+            }
+        }
+
+        // The quick panel: the settings with their values, or one's values.
+        Row {
+            id: quickRow
+            visible: page === "quick"
+            x: shell.margin; y: shell.railY; height: shell.tile; spacing: shell.px(16)
+            transformOrigin: Item.Left
+            scale: Math.min(1, (shell.width - 2*shell.margin) / Math.max(1, width))
+            Repeater {
+                model: shell.page === "quick" ? shell.quickTiles : []
+                Item {
+                    id: quickCell
+                    objectName: "quickTile" + index
+                    readonly property bool chosen: shell.selected === index
+                    readonly property bool two: modelData.sub !== ""
+                    width: Math.max(shell.px(84), quickText.width + shell.px(48)); height: shell.quickHeight
+                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                    z: chosen ? 2 : 0
+                    scale: chosen ? (shell.pressing ? 1.02 : 1.06) : 1
+                    Behavior on scale { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
+                    Rectangle {
+                        visible: !shell.cut; anchors.fill: parent; radius: shell.px(18)
+                        color: quickCell.chosen ? shell.theme.focus : shell.chip
+                        border.width: quickCell.chosen ? 0 : 1; border.color: shell.chipEdge
+                    }
+                    CutBox {
+                        visible: shell.cut; anchors.fill: parent
+                        color: quickCell.chosen ? shell.theme.focus : shell.chip
+                        edge: quickCell.chosen ? 0 : shell.px(2); edgeColor: shell.chipEdge
+                    }
+                    Column {
+                        id: quickText
+                        anchors.centerIn: parent; spacing: shell.px(2)
+                        Text {
+                            visible: quickCell.two; anchors.horizontalCenter: parent.horizontalCenter
+                            text: modelData.title; font.family: shell.fontName; font.pixelSize: shell.pt(14)
+                            color: quickCell.chosen ? shell.theme.onFocus2 : shell.ink3
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: quickCell.two ? modelData.sub : modelData.title
+                            font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21)
+                            color: quickCell.chosen ? shell.theme.onFocus : shell.theme.label
+                        }
+                    }
+                    // The value it has now.
+                    Rectangle {
+                        objectName: "quickOn"
+                        visible: modelData.on; anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height - shell.px(11); width: shell.px(26); height: shell.px(4); radius: height/2
+                        color: quickCell.chosen ? shell.theme.onFocus : shell.theme.focus
+                    }
+                    MouseArea {
+                        id: quickPointer
+                        anchors.fill: parent; hoverEnabled: true
+                        onEntered: { if (shell.pointerMoved(quickPointer, {x: mouseX, y: mouseY})) shell.selected = index; }
+                        onPositionChanged: { if (shell.pointerMoved(quickPointer, mouse)) shell.selected = index; }
+                        onClicked: { shell.noteActivity(); shell.selected = index; shell.activate(shell.itemAt(index)); }
+                    }
                 }
             }
         }

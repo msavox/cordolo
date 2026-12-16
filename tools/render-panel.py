@@ -71,10 +71,12 @@ Item {
         shell.usage = s.usage || {};
         shell.updateInfo = {state: s.updateState || "idle", latest: "9.9.9", failed: "", notes: s.notes || ""};
         if (s.weather) shell.weather = s.weather;
-        shell.placePicker = false;
+        shell.placePicker = false; shell.quickInfo = s.quick || []; shell.quickKey = "";
+        shell.nowId = s.nowId || "";
         shell.page = "home"; shell.selected = 0; shell.pane = 0;
         shell.editIndex = -1; shell.editSourceIndex = -1; shell.editActionIndex = -1;
         shell.page = s.page; shell.selected = s.selected || 0;
+        if (s.quickKey) { shell.quickKey = s.quickKey; shell.selected = shell.quickChosen(); }
         if (s.setting !== undefined) shell.selected = shell.settingKeys.indexOf(s.setting);
         if (s.editFav !== undefined) { shell.editIndex = s.editFav; shell.selected = shell.favStart + s.editFav; }
         if (s.editSource !== undefined) { shell.editSourceIndex = s.editSource; shell.selected = shell.sourceStart + s.editSource; }
@@ -96,6 +98,13 @@ Item {
 def inputs(spec):
     return [{"id": "com.webos.app.hdmi%d" % (i + 1), "title": "HDMI %d" % (i + 1), "label": "", "cec": d, "name": d, "present": p}
             for i, (d, p) in enumerate(spec)]
+
+
+QUICK = [{"key": "sleepTimer", "value": "30", "choices": ["off", "10", "30", "60", "90", "120"]},
+         {"key": "soundOutput", "value": "external_arc", "choices": ["tv_speaker", "external_arc", "external_optical", "bt_soundbar", "tv_speaker_bluetooth"]},
+         {"key": "pictureMode", "value": "cinema", "input": "hdmi2",
+          "choices": ["personalized", "vivid", "normal", "eco", "cinema", "cinemaBright", "sports", "game", "filmMaker", "expert1", "expert2"]},
+         {"key": "backlight", "value": "45", "min": 0, "max": 100, "input": "hdmi2"}]
 
 
 def live(spec, on):
@@ -226,6 +235,11 @@ def main():
             scene("home-live-focus", page="home", selected=8, inputs=live(INPUTS, (0, 1)), settings=dict(theme, levelRow=True)),
             scene("home-live-icons", page="home", selected=0, inputs=live(INPUTS, (0, 1)), settings=dict(theme, inputText="icon")),
             scene("inputs-live", page="inputs", selected=3, inputs=live(INPUTS, (0, 1))),
+            # The quick panel, and the values of two of its settings.
+            scene("quick", page="quick", selected=1, quick=QUICK),
+            scene("quick-picture", page="quick", quick=QUICK, quickKey="pictureMode"),
+            scene("quick-light", page="quick", quick=QUICK, quickKey="backlight"),
+            scene("quick-larger", page="quick", selected=3, quick=QUICK, settings=dict(theme, size="larger")),
             scene("home-shortcut-dark", page="home", selected=13, settings=dict(theme, homeDark=True)),
             scene("system-dark", page="system", selected=4),
             scene("home-edit-fav", page="home", editFav=2),
