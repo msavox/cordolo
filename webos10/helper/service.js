@@ -18,8 +18,9 @@ const { Preloader, panelRunning, foregroundSafe } = require('./preload');
 const measureIcon = require('./mono').measure;
 const setup = require('./setup');
 const { Saver } = require('./saver');
-const { Tilt } = require('./tilt');
+const { Tilt, endStale } = require('./tilt');
 const tilt = new Tilt();
+const { RaceSound } = require('./racesound');
 const { ScummVM, ID: SCUMMVM, PREFIX: GAME } = require('./scummvm');
 // One copy of the request guard, shared/guard.js: tools/build.py puts it next to
 // this file in the package, in the source tree it is two folders up.
@@ -157,7 +158,8 @@ async function inventory() {
     apps.push({ id: g.id, title: g.title, icon: icon, mono: monoFor(icon), removable: false });
   }
   // The screensaver's race, opened at the wheel.
-  apps.push({ id: RACE, title: 'Cordolo Race', icon: 'race.png', mono: monoFor('race.png'), removable: false });
+  const raceIcon = cachedIcon(RACE, APP_DIR + '/race.png');
+  apps.push({ id: RACE, title: 'Cordolo Race', icon: raceIcon, mono: monoFor(raceIcon), removable: false });
   return { returnValue: true, apps, open };
 }
 
@@ -267,8 +269,17 @@ const server = http.createServer(async (req, res) => {
       note('uninstall ' + id + ' (' + method + ')');
       return send(res, 200, await luna('luna://com.webos.appInstallService/' + method, { id: id }));
     }
+    // The race begins and ends: where its sounds are ('' while they are being
+    // made), and the picture's own sound out of the way.
+    if (url.pathname === '/race') {
+      if (!guard.marked(req)) return send(res, 403, { returnValue: false, errorText: 'header' });
+      if ('on' in query) { const folder = raceSound.files(); if (folder) raceSound.on(); return send(res, 200, { returnValue: true, sounds: folder }); }
+      raceSound.off();
+      return send(res, 200, { returnValue: true });
+    }
     if (url.pathname === '/tilt') {
       if (!guard.marked(req)) return send(res, 403, { returnValue: false, errorText: 'header' });
+      raceSound.renew();
       if ('off' in query) { tilt.off(); return send(res, 200, { returnValue: true }); }
       res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
       tilt.listen(res);
@@ -513,6 +524,17 @@ const preloader = new Preloader({
   },
   log: note
 });
+const raceSound = new RaceSound({
+  folder: CACHE + '/sounds',
+  note: '/tmp/rawin-launcher-race-sound.json',
+  luna: luna,
+  run: (script, folder, done) => execFile('nice', ['-n', '19', 'node', script, folder], { timeout: 600000 }, done),
+  log: note
+});
+raceSound.start();
+endStale();
+// Made ahead, once the start is over, so that the first race has them.
+setTimeout(() => raceSound.files(), 90000);
 function launchSaver(params) {
   const id = nativeHome() ? 'com.webos.app.home' : APP;
   if (nativeHome()) returner.noteHomeRequest();

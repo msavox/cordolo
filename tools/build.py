@@ -124,7 +124,7 @@ def webos10_ipk(spec, version):
         (app_dir + "icon.png", (ROOT / "ui/icon.png").read_bytes()),
         (app_dir + "race.png", (ROOT / "ui/race.png").read_bytes()),
     ]
-    files += [(app_dir + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml", "Saver.qml")]
+    files += [(app_dir + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml", "Saver.qml", "RaceSound.qml")]
     files += [(app_dir + "input-icons/" + p.name, p.read_bytes()) for p in input_icon_files()]
     files += [(app_dir + "fonts/" + p.name, p.read_bytes()) for p in sorted((ROOT / "ui/fonts").iterdir())]
     files += [(svc_dir + p.name, p.read_bytes()) for p in sorted((ROOT / "webos10/helper").glob("*.js"))]
@@ -163,7 +163,7 @@ def release_files(spec, version):
     ]
     for name in ("Launcher.qml", "FavouriteStore.qml", "Strings.js", "Themes.js", "About.js", "icon.png"):
         files.append(("ui/" + name, (ROOT / "ui" / name).read_bytes()))
-    files += [("ui/" + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml", "Saver.qml")]
+    files += [("ui/" + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml", "Saver.qml", "RaceSound.qml")]
     files += [("ui/input-icons/" + p.name, p.read_bytes()) for p in input_icon_files()]
     files += [("ui/fonts/" + p.name, p.read_bytes()) for p in sorted((ROOT / "ui/fonts").iterdir())]
     for name in ("install.sh", "uninstall.sh", "apply.sh"):

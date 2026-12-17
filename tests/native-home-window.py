@@ -70,6 +70,12 @@ with tempfile.TemporaryDirectory() as tmp:
   engine.rootContext().setContextProperty('params',{'h':up});rp.wait(600)
   assert win.property('visible') is False and home.property('saverOn') is False
  print('PASS screensaver launch: over a hidden and an open panel, HOME ends it')
+ # Several HOMEs at once, late from a busy TV: the panel is up in the end.
+ for up in (False,True):
+  if bool(win.property('visible'))!=up:engine.rootContext().setContextProperty('params',{'b0':up});rp.wait(500)
+  for n in range(6):engine.rootContext().setContextProperty('params',{'b':n,'u':up});rp.wait(12)
+  rp.wait(1300);assert bool(win.property('visible')) and home.property('foreground') is True,('several HOMEs',up)
+ print('PASS several HOMEs at once leave the panel up')
  # A screen darkened by hand: neither the pointer's own keys (the remote
  # trembling on a table) nor the screensaver's timer light it up; a button does.
  if not win.property('visible'):engine.rootContext().setContextProperty('params',{'d':1});rp.wait(400)
@@ -85,13 +91,18 @@ with tempfile.TemporaryDirectory() as tmp:
   QTest.keyClick(win,Qt.Key_Down);rp.wait(700)
   assert home.property('dark') is False and 'key ' in home.property('darkNote'),home.property('darkNote')
   print('PASS dark screen: stays for pointer keys and the timer, ends by a button')
-  # The race opened as an app is at the wheel at once; the pointer's keys leave it.
+  # The race opened as an app: the choice of a team, then the wheel; the pointer's keys leave both.
   engine.rootContext().setContextProperty('params',{'saver':True,'race':True});rp.wait(900)
-  assert home.property('racing') is True and home.property('saverOn') is True
+  assert home.property('racing') is False and home.property('saverOn') is True
+  ship=do('settings.raceShip')[0]
+  for k in (1198,1199,Qt.Key_Right):QTest.keyClick(win,Qt.Key(k));rp.wait(50)
+  assert home.property('racing') is False and home.property('saverOn') is True
+  QTest.keyClick(win,Qt.Key_Return);rp.wait(100)
+  assert home.property('racing') is True and do('settings.raceShip')[0]==(ship+1)%5,do('settings.raceShip')
   for k in (1198,1199):QTest.keyClick(win,Qt.Key(k));rp.wait(50)
   assert home.property('racing') is True
   QTest.keyClick(win,Qt.Key_Escape);rp.wait(700);assert home.property('racing') is False and win.property('visible') is False
-  print('PASS the race as an app: at the wheel at once, pointer keys do not end it')
+  print('PASS the race as an app: a team, then the wheel, pointer keys do not end it')
  if not win.property('visible'):engine.rootContext().setContextProperty('params',{'n':2});rp.wait(300)
  # BACK closes on its release: the window stays for the release the compositor delivers.
  from PySide6.QtTest import QTest

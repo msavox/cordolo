@@ -2,7 +2,7 @@
 a choice sends, and the picture's values left out for another input."""
 import importlib.util,json,tempfile
 from pathlib import Path
-from PySide6.QtCore import QUrl,Qt
+from PySide6.QtCore import QObject,QUrl,Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQuick import QQuickView
 from PySide6.QtTest import QTest
@@ -73,5 +73,29 @@ for W,H in [(1920,1080),(1280,720)]:
   for lang in js('Object.keys(shell.languageNames||{})') or ['en','es','de','pl','fr','it','pt','pt_br','nl','cs']:
    home(selected=8,lang=lang,size='larger');key(U);give(rp.QUICK);rp.wait(30)
    ok(all(x and not x.startswith(('quick_','snd_','pic_','dark_')) for x in js('shell.quickTiles.map(function(x){return x.title;})')),lang)
+  v.close()
+ # With the helper: the screensaver at once, and its race at the wheel.
+ with tempfile.TemporaryDirectory() as tmp:
+  d=Path(tmp);rp.panel(d)
+  with (d/'Config.js').open('a') as f:f.write('\nvar saver = true;\n')
+  (d/'main.qml').write_text((rp.MAIN%(W,H)).rstrip()[:-1]+'function evaluate(code) { return JSON.stringify(eval(code)) || "null"; }\n}\n')
+  v=QQuickView();v.engine().setOfflineStoragePath(str(d/'storage'));v.setSource(QUrl.fromLocalFile(str(d/'main.qml')));assert v.status()==QQuickView.Ready,v.errors();v.show();rp.wait(150);root=v.rootObject()
+  def js(code):return json.loads(root.evaluate(code))
+  for steps,racing in ((1,False),(2,True)):
+   root.scene(json.dumps(dict(page='home',selected=2,nowId='com.webos.app.hdmi2',favs=[x[0] for x in rp.APPS[:7]],inputs=rp.inputs(rp.INPUTS),settings={'lang':'en','motion':False})))
+   js('shell.ready=true');root.focusPanel();rp.wait(40);QTest.keyClick(v,U);rp.wait(60)
+   ok(js('shell.quickTiles.slice(0,3).map(function(x){return x.title;})')==['Dark screen','Start screensaver','Cordolo Race'])
+   for k in range(steps):QTest.keyClick(v,R);rp.wait(20)
+   QTest.keyClick(v,OK);rp.wait(500)
+   ok(js('[shell.saverOn,shell.racing,shell.raceNow]')==[True,False,racing],js('[shell.page,shell.selected,shell.saverOn,shell.racing]'))
+   if racing:
+    # The name is in the heading; the team first, and OK keeps it and starts; up and down turn the music.
+    ok(js('shell.quickTiles[2].image')=='race.png')
+    QTest.keyClick(v,L);QTest.keyClick(v,L);rp.wait(400);ok(not js('shell.racing') and js('shell.saverOn'))
+    ok(root.findChild(QObject,'helpCard').property('visible'))
+    QTest.keyClick(v,U);QTest.keyClick(v,D);ok(js('[shell.raceTrack,shell.racing,shell.saverOn]')==['volt',False,True])
+    QTest.keyClick(v,OK);rp.wait(60);ok(js('shell.racing') and js('shell.settings.raceShip')==3,js('shell.settings.raceShip'))
+    ok(js('shell.raceTrack')=='volt');QTest.keyClick(v,D);ok(js('[shell.raceTrack,shell.settings.raceMusic]')==['piston','piston']);QTest.keyClick(v,U);QTest.keyClick(v,U);ok(js('shell.raceTrack')=='afterburn' and js('shell.racing'))
+   js('shell.dark=false');rp.wait(60)
   v.close()
 print('ok',count)

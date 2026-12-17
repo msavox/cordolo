@@ -16,6 +16,10 @@ Item {
     property real detail: 1             // the scene's size against the screen's
     property real u: Math.min(width/1920, height/1080)
     property string fontName: ""
+    property bool wideFace: false       // Michroma: one weight, and wide, so smaller
+    property bool capitals: false
+    readonly property int caps: capitals ? Font.AllUppercase : Font.MixedCase
+    readonly property real fu: u*(wideFace ? 0.76 : 1)
     property string clock: ""
     property string day: ""
     property color chip: "#232324"
@@ -35,8 +39,59 @@ Item {
     property string source: ""          // the helper's /tilt
     property real best: 0               // the fastest lap, kept by the panel
     property string playHint: ""
-    property string steerHint: ""
+    // The controls, each a key and what it does: there while a team is chosen, for
+    // the first seconds of a race, and again when nothing has been done for a while.
+    property var controls: []
+    property real helpUntil: 0
+    readonly property bool helping: controls.length > 0 && (choosing || playing && (now < helpUntil || now - busyAt > 7))
     signal lapped(real seconds)
+    property string sounds: ""          // the folder of the race's sounds; none: silent
+    property string track: "volt"       // its music, or "off"
+    property bool padOn: false
+    property real hitAt: -1
+    function tell(line) { hint.said = line; hinting.restart(); }
+    function say(name) { if (voice.item) voice.item.play(name); }
+    property real hurtAt: -10
+    function hurt() { if (now - hurtAt > 1.6) { say("ngul"); hurtAt = now; } }    // somebody ran into us
+    function knock() { if (now - hitAt > 0.35) say("hit"); hitAt = now; }
+    onTurboChanged: if (playing && turbo && energy > 0.05) say("turbo")
+    // Only at the wheel, and a moment longer to fade out.
+    Loader {
+        id: voice
+        active: saver.sounds !== "" && (saver.playing || fading.running)
+        source: active ? "RaceSound.qml" : ""
+        onLoaded: {
+            item.folder = saver.sounds;
+            item.track = Qt.binding(function() { return saver.track; });
+            item.on = Qt.binding(function() { return saver.playing; });
+            item.speed = Qt.binding(function() { return Math.min(1, saver.shownSpeed/1400); });
+            item.push = Qt.binding(function() { return Math.round(saver.boost*8)/8; });
+        }
+    }
+    Timer { id: fading; interval: 900 }
+    onPlayingChanged: if (!playing) fading.restart()
+    // The teams: each a hull of its own, by its number in the shader, and a way
+    // to drive. The bars show out of five what the numbers do: top speed, how
+    // hard it turns (and how little a bend moves it), the turbo, and what a
+    // knock costs.
+    readonly property var teams: [
+        {name: "Pucchiar",  bars: [3, 3, 3, 3], top: 1,     turn: 1,    slide: 1,    burn: 1,    frail: 1},
+        {name: "Mpress",    bars: [5, 2, 3, 2], top: 1.05,  turn: 0.88, slide: 1.1,  burn: 1,    frail: 1.25},
+        {name: "Barracuda", bars: [2, 5, 2, 3], top: 0.975, turn: 1.2,  slide: 0.8,  burn: 0.88, frail: 1},
+        {name: "Ampliphon", bars: [3, 4, 4, 1], top: 1,     turn: 1.1,  slide: 0.92, burn: 1.12, frail: 1.6},
+        {name: "Chiattex",  bars: [3, 1, 5, 5], top: 1,     turn: 0.82, slide: 1.1,  burn: 1.25, frail: 0.45}
+    ]
+    property int ship: 0
+    readonly property var craft: teams[ship] || teams[0]
+    property bool choosing: false       // the teams one after the other, before the race
+    property real choseAt: 0
+    property var barNames: ["", "", "", ""]
+    property string chooseHint: ""
+    signal chosen(int ship)
+    function choose() { if (!playing) { choosing = true; choseAt = now; } }
+    function turnShip(step) { ship = (ship + step + teams.length) % teams.length; choseAt = now; }
+    // The player's hull is the team's; the rival that had it takes the first.
+    function hullOf(i) { return i === 0 ? ship : i === ship ? 0 : i; }
     property real tilt: 0
     property real tiltAt: -10
     property var zero: null
@@ -44,6 +99,10 @@ Item {
     property var wire: null
     property real ownX: 0
     property real ownV: 0
+    property real yaw: 0                // where the nose points, against the road
+    property real lean: 0
+    property real wide: 1               // the road, half as wide again for a race that is driven
+    readonly property real side: 8.3*wide - 1
     property real camX: 0
     property real offX: 0               // what is left, driving itself again, of where the player was
     property real offSpeed: 0
@@ -59,14 +118,14 @@ Item {
     property real busyTilt: 0
     property int place1: 1
     property string lapText: ""
-    onRunningChanged: if (!running && playing) rest()
+    onRunningChanged: if (!running) { choosing = false; if (playing) rest(); }
     function press(down) {
         if (playing) { turbo = down; busyAt = now; }
-        else if (down) play();
+        else if (down) { if (choosing) chosen(ship); play(); }
     }
     function play() {
-        playing = true; turbo = false; arrows = 0; energy = 1; kick = 0; hit = 0; zero = null; settling = 0;
-        ownV = 0; camX = ownX; driven = 0; lapStart = now; busyAt = now; busyTilt = tilt;
+        choosing = false; playing = true; turbo = false; arrows = 0; energy = 1; kick = 0; hit = 0; zero = null; settling = 0;
+        helpUntil = now + 10; ownV = 0; lean = 0; camX = ownX; driven = 0; lapStart = now; busyAt = now; busyTilt = tilt;
         listen();
     }
     function rest() {
@@ -110,39 +169,48 @@ Item {
     function wheel() {
         if (arrows !== 0) return arrows*0.8;
         if (zero === null || now - tiltAt > 0.6) return 0;
-        var d = tilt - zero, a = Math.max(0, Math.abs(d) - 1.5)/22;
-        return (d < 0 ? -1 : 1)*Math.min(1, a*(0.65 + 0.35*a));
+        var d = tilt - zero, a = Math.min(1, Math.max(0, Math.abs(d) - 1)/19);
+        return (d < 0 ? -1 : 1)*a*(0.55 + 0.45*a);
     }
+    // The arrows on the road lie to one side or the other once it is wide: the
+    // same sum as the road's shader.
+    function padAt(run) { return ((run*7) % 5 - 2)*0.25*(wide - 1)*2; }
+    function rival(i, t) { return lane(i, t)*wide; }
     function drive(dt) {
-        var i, l, pull = wave(cx, pos, 2)*430;
-        // The road's bends pull outward; the sides hold, and cost speed.
-        ownV += (wheel()*18 - pull - ownV)*Math.min(1, dt*7);
+        var i, l, w = wheel(), pace = speed/200;
+        // The ship has weight: the wheel pushes it, it slides on when let go, and
+        // has to be caught. A bend throws it outward, the more the faster.
+        ownV += (w*155*craft.turn - wave(cx, pos, 2)*6400*pace*pace*craft.slide - ownV*4)*dt;
         ownX += ownV*dt;
         hit = Math.max(0, hit - dt*3);
-        if (Math.abs(ownX) > 7.3) {
-            ownX = ownX < 0 ? -7.3 : 7.3;
-            if (ownX*ownV > 0) { if (Math.abs(ownV) > 4) hit = 1; ownV *= -0.35; }
-            speed -= 95*dt; hit = Math.max(hit, 0.35);
+        if (Math.abs(ownX) > side) {
+            ownX = ownX < 0 ? -side : side;
+            if (ownX*ownV > 0) { if (Math.abs(ownV) > 7) { hit = 1; knock(); speed -= Math.min(40, Math.abs(ownV)*1.1)*craft.frail; } ownV *= -0.35; }
+            speed -= 70*craft.frail*dt; hit = Math.max(hit, 0.35);
         }
-        if ((pos/4) % 36 < 10 && Math.abs(ownX) < 3.3) kick = 1;
+        lean += (w - lean)*Math.min(1, dt*9);
+        yaw += (Math.max(-0.5, Math.min(0.5, lean*0.3 + ownV*0.0075)) - yaw)*Math.min(1, dt*10);
+        var row = pos/4, over = row % 36 < 10 && Math.abs(ownX/(9.5*wide) - padAt(Math.floor(row/36))) < 0.34 - 0.08*(wide - 1)*2;
+        if (over) { kick = 1; if (!padOn) say("pad"); }
+        padOn = over;
         kick = Math.max(0, kick - dt*1.8);
         var burning = turbo && energy > 0;
-        energy = Math.max(0, Math.min(1, energy + (burning ? -0.4 : 0.11)*dt));
+        energy = Math.max(0, Math.min(1, energy + (burning ? -0.4/craft.burn : 0.11)*dt));
         boost += (Math.max(burning ? 1 : 0, Math.min(1, kick*1.4)) - boost)*Math.min(1, dt*5);
-        speed = Math.max(70, speed + (190 + 85*boost - speed)*dt*1.3);
+        speed = Math.max(70, speed + (196*craft.top + 90*craft.burn*boost - 24*w*w - speed)*dt*1.3);   // a hard turn costs speed
         var g = gaps.slice(0), ahead1 = 1;
         for (i=1; i<5; i++) {
             // Each has its own pace; far away ones wait, or catch up.
             g[i] += (224 + 4*i + 12*Math.sin(now*0.31 + i*2) - Math.max(-48, Math.min(40, g[i]*0.3)) - speed)*dt;
-            l = lane(i, now) - ownX;
+            l = rival(i, now) - ownX;
             if (Math.abs(g[i]) < 6.5 && Math.abs(l) < 3.1) {
-                ownV += (l > 0 ? -1 : 1)*70*dt; g[i] += (g[i] < 0 ? -8 : 8)*dt; speed -= 45*dt; hit = Math.max(hit, 0.5);
+                ownV += (l > 0 ? -1 : 1)*70*dt; g[i] += (g[i] < 0 ? -8 : 8)*dt; speed -= 45*craft.frail*dt; hit = Math.max(hit, 0.5); knock(); hurt();
             }
             if (g[i] > 0) ahead1++;
         }
-        gaps = g; if (place1 !== ahead1) place1 = ahead1;
+        gaps = g; if (place1 !== ahead1) { if (ahead1 < place1) say("pass"); place1 = ahead1; }
         driven += speed*dt;
-        if (driven >= world) { driven -= world; lastLap = now - lapStart; lapStart = now; lapped(lastLap); }
+        if (driven >= world) { driven -= world; lastLap = now - lapStart; lapStart = now; say(best > 0 && lastLap < best ? "record" : "lap"); lapped(lastLap); }
         if (now - busyAt > 20) rest();
     }
     function minutes(s) { var m = Math.floor(s/60), r = s - m*60; return m + ":" + (r < 10 ? "0" : "") + r.toFixed(1); }
@@ -204,18 +272,20 @@ Item {
     }
     function advance(dt) {
         now += dt;
+        if (choosing && now - choseAt > 60) choosing = false;
         if (playing) drive(dt);
         else {
             var i, g = [0], fade = Math.exp(-dt*0.8), off = offGaps;
             boost = Math.pow(Math.max(0, Math.sin(now*0.55)), 6);
-            offX *= fade; offSpeed *= fade;
+            yaw *= 1 - Math.min(1, dt*3); lean = 0; offX *= fade; offSpeed *= fade;
             speed = cruise() + offSpeed;
             for (i=1; i<5; i++) { off[i] *= fade; g.push(ahead(i, now) + off[i]); }
             gaps = g;
             ownV = (lane(0, now + 0.05) - lane(0, now))/0.05 - offX*0.8;
-            ownX = lane(0, now) + offX;
+            ownX = Math.max(-side, Math.min(side, lane(0, now) + offX));
         }
         pos = (pos + speed*dt) % world;
+        wide = Math.max(1, Math.min(1.5, wide + (playing ? 0.5 : -0.2)*dt));
         drift = Math.max(0, Math.min(1, drift + (care ? dt : -dt)/3));
         if (care) hueAt += dt;
     }
@@ -240,26 +310,29 @@ Item {
         name = shots[i][0]; len = shots[i][1];
         var key = Math.floor(now/loop) + "-" + i, L = ownX, turn = bankAt(pos), fov = 1.12 + 0.32*boost, roll = 0, cam, across, eye, look, way = 1, own = true;
         if (key !== shotKey) { shotKey = key; sideAt = pos + speed*len*0.52; sideX = Math.floor(now*7) % 2 ? 1 : -1; }
-        if (playing) name = "chase";
+        if (playing) name = "chase"; else if (choosing) name = "show";
         if (name === "side") {
             cam = sideAt - pos;
             if (cam > world/2) cam -= world; else if (cam < -world/2) cam += world;
             across = sideX*14.5; eye = onTrack(cam, across, 3.4 + 1.5*Math.sin(now));
             look = onTrack(Math.max(-70, Math.min(70, cam*0.06)), L*0.6, 1.6);
             way = cam < 0 ? 1 : -1; roll = sideX*0.12*way; fov = 0.62 + 0.55*Math.exp(-Math.abs(cam)/45);
+        } else if (name === "show") {
+            // Around its front, near, with nobody else in the picture.
+            cam = 10.5; across = L + 6.5*Math.sin(now*0.5); eye = onTrack(10.5, across, 4.2); look = onTrack(0, L, 0.6); way = -1; roll = -turn*0.8; fov = 0.95;
         } else if (name === "nose") {
             cam = 5; across = L; eye = onTrack(5, L, 2); look = onTrack(45, L*0.5, 1.6); roll = turn*0.95 + 0.05*Math.cos(now*0.9); fov += 0.22; own = false;
         } else if (name === "back") {
             cam = 17; across = L*0.5 + 2*Math.sin(now*0.7); eye = onTrack(17, across, 3.2); look = onTrack(-12, L*0.7, 1.4); way = -1; roll = -turn*0.8;
         } else {
-            cam = -11.5; across = camX*0.86; eye = onTrack(-11.5, across, 5.1 - 0.9*boost); look = onTrack(24, L*0.55, 1.5); roll = turn*0.75;
+            cam = -11.5; across = camX*0.86; eye = onTrack(-11.5, across, 5.1 - 0.9*boost); look = onTrack(24, L*0.55 + yaw*17, 1.5); roll = turn*0.75 + lean*0.11;
         }
         camX += (ownX - camX)*Math.min(1, period*5);
         var shake = (0.05 + 0.12*boost)*1.15 + 0.22*hit;
         eye = Qt.vector3d(eye.x + shake*Math.sin(now*47), eye.y + shake*Math.sin(now*59 + 1), eye.z);
         vp = view(eye, look, roll, fov);
         packA = Qt.vector4d(pos, cam, way, now % 1000);
-        packB = Qt.vector4d(0.6 + boost, scene.height/1080, across, 0);
+        packB = Qt.vector4d(0.6 + boost, scene.height/1080, across, wide);
         var list = [];
         for (i=0; i<5; i++) list.push([way*gaps[i], i]);
         list.sort(function(a, b) { return b[0] - a[0]; });
@@ -268,16 +341,16 @@ Item {
     // A ship as the shader takes it: lane, distance, roll, and its height with
     // its number times ten; number 9 is not drawn.
     function place(i, eye, own) {
-        var d = gaps[i], l = i === 0 ? ownX : lane(i, now), v = i === 0 ? ownV : (lane(i, now + 0.05) - l)/0.05;
-        var shown = (i > 0 || own) && (d < 18 || clear(eye, onTrack(d, l, 2.6)));
-        return Qt.vector4d(l, d, Math.max(-0.8, Math.min(0.8, v*0.075)), 0.14*Math.sin(now*5 + i) + 10*(shown ? i : 9));
+        var d = gaps[i], l = i === 0 ? ownX : rival(i, now), v = i === 0 ? ownV : (rival(i, now + 0.05) - l)/0.05;
+        var shown = (i > 0 ? !choosing : own) && (d < 18 || clear(eye, onTrack(d, l, 2.6)));
+        return Qt.vector4d(l, d, Math.max(-0.8, Math.min(0.8, v*0.075)), 0.14*Math.sin(now*5 + i) + 10*(shown ? hullOf(i) : 9));
     }
     // Whether the road's own crest is not in between.
     function clear(eye, p) {
         for (var i=2; i<8; i++) {
             var q = eye.plus(p.minus(eye).times(i/8)), w = pos + q.z, b = bankAt(w), c = Math.cos(b), s = Math.sin(b);
             var x = q.x - wave(cx, w, 0), y = q.y - wave(cy, w, 0);
-            if (Math.abs(x*c - y*s) < 9.5 && x*s + y*c < -0.2) return false;
+            if (Math.abs(x*c - y*s) < 9.5*wide && x*s + y*c < -0.2) return false;
         }
         return true;
     }
@@ -323,6 +396,7 @@ uniform mat4 vp; uniform vec4 a_; uniform vec4 b_;
 #define dir a_.z
 #define time a_.w
 #define pulse b_.x
+#define wide b_.w
 #define far 580.
 varying vec2 q;varying float vf;varying vec4 e;
 vec2 c(float d){float w=pos+d;return vec2(40.00000000*sin(0.01265364*w)+9.00000000*sin(0.02748894*w),13.00000000*sin(0.01483530*w)+4.50000000*sin(0.03316126*w));}
@@ -341,6 +415,7 @@ precision highp float;
 varying vec2 q;varying float vf;varying vec4 e;uniform vec3 acc;uniform vec3 sec;uniform vec4 a_; uniform vec4 b_;
 #define time a_.w
 #define px b_.y
+#define wide b_.w
 
 float gw(float a,float r){a=max(0.,1.-a*r);return a*a;}
 float ln(float x,float w){float f=max(fwidth(x),1e-5);float a=abs(fract(x-.5)-.5)/f/px;return ((1.-smoothstep(w-.6,w+.6,a))+.2*gw(a,.12))*clamp(.42/f,0.,1.);}
@@ -397,12 +472,12 @@ void main(){float w=step(q.y,1.);float l=max(eg(q.x,.9),at(q.y,1.,.9));l=max(l,w
 void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(24.,150.)+.5);float S=4.;float k=row(uv.y,150.,12.,S);float d=k*S-pos;float i=uv.x-17.;
  float s=min(uv.x,16.)/8.-1.;float lip=max(0.,abs(s)-.87)*9.;
  vec2 p=i<.5?vec2(9.6,1.2):i<1.5?vec2(13.5,3.):i<2.5?vec2(13.5,8.):i<3.5?vec2(8.,13.):i<4.5?vec2(-8.,13.):i<5.5?vec2(-13.5,8.):i<6.5?vec2(-13.5,3.):vec2(-9.6,1.2);
- if(i<-.5)p=vec2(s*9.5,lip);q=vec2(i<-.5?s:i,k);e=vec4(uv.x,0.,0.,0.);put(on(d,p.x,p.y));}"
+ if(i<-.5)p=vec2(s*9.5,lip);p.x*=wide;q=vec2(i<-.5?s:i,k);e=vec4(uv.x,0.,0.,0.);put(on(d,p.x,p.y));}"
             fragmentShader: saver.lines + "
 void road(){float s=abs(q.x);float ed=at(s,.985,1.6)+at(s,.875,1.);float gr=ln(q.y*.5,.8)*.5*step(s,.875)+ln(q.x*4.,.6)*.22*step(s,.875);
  float tri=ln(q.y,1.2)*step(.875,s)*.8;
  // boost chevrons, a run of them every 36 rows, lit one after the other
- float z=mod(q.y,36.);float on_=step(z,10.)*step(s,.34);float v=fract((z+s*5.)*.5);float ch=on_*smoothstep(.0,.08,v)*(1.-smoothstep(.42,.5,v));
+ float z=mod(q.y,36.);float m_=(wide-1.)*2.;s=abs(q.x-(mod(mod(floor(q.y/36.),100.)*7.,5.)-2.)*.25*m_);float on_=step(z,10.)*step(s,.34-.08*m_);float v=fract((z+s*5.)*.5);float ch=on_*smoothstep(.0,.08,v)*(1.-smoothstep(.42,.5,v));
  ch*=.45+.75*step(.5,fract((z+s*5.)*.1-time*2.4));
  o(acc*(ed*1.05+tri+ch*.8)+sec*gr,.94);}
  void tube(){float fk=max(fwidth(q.y),1e-5);float m=mod(q.y,300.);float t=step(200.,m)*step(m,272.);float g=mod(m,18.);float gt=(1.-t)*step(g,1.);
@@ -434,12 +509,12 @@ void main(){o(mix(acc,vec3(1.),.45)*step(.99,e.x)*.75,0.);}"
             cullMode: ShaderEffect.NoCulling
             property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
             property vector3d acc: saver.acc; property vector3d sec: saver.sec
-            property vector4d s0: saver.s0; property vector4d s1: saver.s1; property vector4d s2: saver.s2; property vector4d s3: saver.s3; property vector4d s4: saver.s4
+            property vector4d s0: saver.s0; property vector4d s1: saver.s1; property vector4d s2: saver.s2; property vector4d s3: saver.s3; property vector4d s4: saver.s4; property real yaw: saver.yaw; property real mine: saver.ship
             vertexShader: saver.common + "
-uniform vec4 s0; uniform vec4 s1; uniform vec4 s2; uniform vec4 s3; uniform vec4 s4; uniform vec3 acc; uniform vec3 sec; varying vec3 hull; varying float sl;
+uniform vec4 s0; uniform vec4 s1; uniform vec4 s2; uniform vec4 s3; uniform vec4 s4; uniform float yaw; uniform float mine; uniform vec3 acc; uniform vec3 sec; varying vec3 hull; varying float sl;
 vec4 slot(float k){return k<.5?s0:k<1.5?s1:k<2.5?s2:k<3.5?s3:s4;}
-vec3 tint(float i){return i<.5?acc:i<1.5?vec3(.92,.94,.97):i<2.5?min(sec*1.5,vec3(1.)):i<3.5?mix(acc,vec3(1.),.55):min(sec*1.1+.25,vec3(1.));}
-void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(2.,134.)+.5);float k_=floor((uv.y+.001)/27.);uv.y-=k_*27.;vec4 sh=slot(k_);float id=floor(sh.w*.1+.5);sh.w-=id*10.;hull=tint(id);sl=k_;float v=uv.y/26.;float x=uv.x-1.;float d=sh.y-3.-v*(26.+20.*pulse);q=vec2(x,v);e=vec4(0.);put(on(d,sh.x+x*(1.5-v*.5),1.45+sh.w-v*.5));if(id>8.5)gl_Position=vec4(0.,0.,-2.,1.);}"
+vec3 tint(float i){i=abs(i-mine)<.5?0.:i<.5?mine:i;return i<.5?acc:i<1.5?vec3(.92,.94,.97):i<2.5?min(sec*1.5,vec3(1.)):i<3.5?mix(acc,vec3(1.),.55):min(sec*1.1+.25,vec3(1.));}
+void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(2.,134.)+.5);float k_=floor((uv.y+.001)/27.);uv.y-=k_*27.;vec4 sh=slot(k_);float id=floor(sh.w*.1+.5);sh.w-=id*10.;hull=tint(id);sl=k_;float v=uv.y/26.;float x=uv.x-1.;float d=sh.y-3.-v*(26.+20.*pulse);q=vec2(x,v);e=vec4(0.);put(on(d,sh.x+x*(1.5-v*.5)+(abs(id-mine)<.5?(d-sh.y)*yaw:0.),1.45+sh.w-v*.5));if(id>8.5)gl_Position=vec4(0.,0.,-2.,1.);}"
             fragmentShader: saver.lines + "
 varying vec3 hull; varying float sl;void main(){if(abs(fract(sl+.5)-.5)>.0005)discard;float a=at(abs(q.x),.96,1.3)+at(q.x,0.,1.)*.5+.07;a*=pow(1.-q.y,1.6);o(hull*a,0.);}"
         }
@@ -448,11 +523,11 @@ varying vec3 hull; varying float sl;void main(){if(abs(fract(sl+.5)-.5)>.0005)di
             cullMode: ShaderEffect.FrontFaceCulling
             property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
             property vector3d acc: saver.acc; property vector3d sec: saver.sec
-            property vector4d s0: saver.s0; property vector4d s1: saver.s1; property vector4d s2: saver.s2; property vector4d s3: saver.s3; property vector4d s4: saver.s4
+            property vector4d s0: saver.s0; property vector4d s1: saver.s1; property vector4d s2: saver.s2; property vector4d s3: saver.s3; property vector4d s4: saver.s4; property real yaw: saver.yaw; property real mine: saver.ship
             vertexShader: saver.common + "
-uniform vec4 s0; uniform vec4 s1; uniform vec4 s2; uniform vec4 s3; uniform vec4 s4; uniform vec3 acc; uniform vec3 sec; varying vec3 hull;
+uniform vec4 s0; uniform vec4 s1; uniform vec4 s2; uniform vec4 s3; uniform vec4 s4; uniform float yaw; uniform float mine; uniform vec3 acc; uniform vec3 sec; varying vec3 hull;
 vec4 slot(float k){return k<.5?s0:k<1.5?s1:k<2.5?s2:k<3.5?s3:s4;}
-vec3 tint(float i){return i<.5?acc:i<1.5?vec3(.92,.94,.97):i<2.5?min(sec*1.5,vec3(1.)):i<3.5?mix(acc,vec3(1.),.55):min(sec*1.1+.25,vec3(1.));}
+vec3 tint(float i){i=abs(i-mine)<.5?0.:i<.5?mine:i;return i<.5?acc:i<1.5?vec3(.92,.94,.97):i<2.5?min(sec*1.5,vec3(1.)):i<3.5?mix(acc,vec3(1.),.55):min(sec*1.1+.25,vec3(1.));}
 void build(float id,float part,out vec4 r,out vec4 n,out vec4 w,out vec3 t){
  if(id<0.5){if(part<.5){r=vec4(0.,.05,-2.6,.35);n=vec4(0.,0.,2.4,0.);w=vec4(.7,.35,1.05,.55);t=vec3(.25,.12,.9);}
   else if(part<1.5){r=vec4(1.75,-.1,-3.1,.4);n=vec4(1.4,-.15,4.7,0.);w=vec4(.42,.36,.42,.34);t=vec3(.1,.08,1.);}
@@ -478,7 +553,7 @@ void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(8.,249.)+.5);float k=floor((uv.
  float v=clamp((j-1.)/6.,0.,1.);vec2 size=v<r.w?mix(w.xy,w.zw,smoothstep(0.,1.,v/r.w)):mix(w.zw,t.xy,pow((v-r.w)/(1.-r.w),1.5));
  if(j<.5||j>7.5)size=vec2(0.);
  float a=uv.x*.78539816+.3926991;vec2 o_=vec2(cos(a),sin(a))*size*1.08;vec3 l=mix(r.xyz,n.xyz,v);l.x=l.x*sd+o_.x+o_.y*n.w*sd;l.y+=o_.y;
- float cr=cos(sh.z),sr=sin(sh.z);l.xy=vec2(l.x*cr+l.y*sr,-l.x*sr+l.y*cr);l*=1.12;
+ float cr=cos(sh.z),sr=sin(sh.z);l.xy=vec2(l.x*cr+l.y*sr,-l.x*sr+l.y*cr);if(abs(id-mine)<.5)l.xz=vec2(l.x*cos(yaw)+l.z*sin(yaw),l.z*cos(yaw)-l.x*sin(yaw));l*=1.12;
  vec2 s=c1(sh.y);q=vec2(uv.x,j);e=vec4(j>8.5?0.:1.,t.z,part<.5?1.:0.,0.);vec3 p=on(sh.y,sh.x+l.x,1.5+sh.w+l.y);p.xy+=s*l.z;p.z+=l.z;put(p);if(id>8.5)gl_Position=vec4(0.,0.,-2.,1.);}"
             fragmentShader: saver.lines + "
 varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,1.));
@@ -495,6 +570,7 @@ varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,
         id: clockChip
         readonly property bool atLeft: saver.corner === 1 || saver.corner === 2
         readonly property bool atTop: saver.corner < 2
+        visible: !saver.choosing
         width: Math.round(clockRow.width + 72*saver.u); height: Math.round(84*saver.u)
         x: atLeft ? Math.round(80*saver.u) : saver.width - width - Math.round(80*saver.u)
         y: atTop ? Math.round(64*saver.u) : saver.height - height - Math.round(64*saver.u)
@@ -503,15 +579,16 @@ varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,
             id: clockRow
             anchors.centerIn: parent; spacing: Math.round(27*saver.u)
             // Driving: the place, the lap's time, and the best lap.
-            Text { visible: saver.playing; text: saver.place1 + "/5"; font.family: saver.fontName; font.bold: true; font.pixelSize: Math.round(39*saver.u); color: Qt.rgba(saver.acc.x, saver.acc.y, saver.acc.z, 1); anchors.verticalCenter: parent.verticalCenter }
-            Text { visible: !saver.playing && saver.day !== ""; text: saver.day; font.family: saver.fontName; font.pixelSize: Math.round(28*saver.u); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: saver.playing; text: saver.place1 + "/5"; font.family: saver.fontName; font.capitalization: saver.caps; font.bold: !saver.wideFace; font.pixelSize: Math.round(39*saver.fu); color: Qt.rgba(saver.acc.x, saver.acc.y, saver.acc.z, 1); anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: !saver.playing && saver.day !== ""; text: saver.day; font.family: saver.fontName; font.capitalization: saver.caps; font.pixelSize: Math.round(28*saver.fu); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
             Rectangle { visible: saver.playing || saver.day !== ""; width: 1; height: Math.round(30*saver.u); color: saver.divider; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: saver.playing ? saver.lapText : saver.clock; font.family: saver.fontName; font.bold: true; font.pixelSize: Math.round(39*saver.u); color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: saver.playing ? saver.lapText : saver.clock; font.family: saver.fontName; font.capitalization: saver.caps; font.bold: !saver.wideFace; font.pixelSize: Math.round(39*saver.fu); color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
             Rectangle { visible: saver.playing && saver.best > 0; width: 1; height: Math.round(30*saver.u); color: saver.divider; anchors.verticalCenter: parent.verticalCenter }
-            Text { visible: saver.playing && saver.best > 0; text: "\u2605 " + saver.minutes(saver.best); font.family: saver.fontName; font.pixelSize: Math.round(28*saver.u); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: saver.playing && saver.best > 0; text: "\u2605 " + saver.minutes(saver.best); font.family: saver.fontName; font.capitalization: saver.caps; font.pixelSize: Math.round(28*saver.fu); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
         }
     }
     Item {
+        visible: !saver.choosing
         width: Math.round(speedRow.width + 72*saver.u); height: clockChip.height
         x: clockChip.atLeft ? saver.width - width - Math.round(80*saver.u) : Math.round(80*saver.u)
         y: clockChip.atTop ? saver.height - height - Math.round(64*saver.u) : Math.round(64*saver.u)
@@ -521,8 +598,8 @@ varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,
             anchors.centerIn: parent; spacing: Math.round(15*saver.u)
             Rectangle { width: Math.round(10*saver.u); height: width; radius: width/2; color: Qt.rgba(saver.acc.x, saver.acc.y, saver.acc.z, 1); anchors.verticalCenter: parent.verticalCenter }
             // As wide as its widest, so the chip does not shake.
-            Text { id: speedText; text: saver.shownSpeed; width: speedTwin.implicitWidth; horizontalAlignment: Text.AlignRight; font.family: saver.fontName; font.bold: true; font.pixelSize: Math.round(39*saver.u); color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: "km/h"; font.family: saver.fontName; font.pixelSize: Math.round(28*saver.u); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
+            Text { id: speedText; text: saver.shownSpeed; width: speedTwin.implicitWidth; horizontalAlignment: Text.AlignRight; font.family: saver.fontName; font.capitalization: saver.caps; font.bold: !saver.wideFace; font.pixelSize: Math.round(39*saver.fu); color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: "km/h"; font.family: saver.fontName; font.pixelSize: Math.round(28*saver.fu); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
             // The turbo left.
             Rectangle {
                 visible: saver.playing; width: Math.round(120*saver.u); height: Math.round(10*saver.u); color: saver.divider; anchors.verticalCenter: parent.verticalCenter
@@ -532,19 +609,73 @@ varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,
         Text { id: speedTwin; visible: false; text: "0000"; font: speedText.font }
     }
 
+    Item {
+        id: helpCard
+        objectName: "helpCard"
+        visible: opacity > 0; opacity: saver.helping ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 350 } }
+        width: Math.round(helpRow.width + 96*saver.u); height: Math.round(124*saver.u)
+        scale: Math.min(1, (saver.width - 80*saver.u)/Math.max(1, width))
+        anchors.horizontalCenter: parent.horizontalCenter; y: Math.round((saver.playing ? 176 : 64)*saver.u)
+        CutBox { anchors.fill: parent; color: saver.chip; edge: Math.max(1, Math.round(2*saver.u)); edgeColor: saver.chipEdge }
+        Row {
+            id: helpRow
+            anchors.centerIn: parent; spacing: Math.round(64*saver.u)
+            Repeater {
+                model: saver.controls
+                Column {
+                    spacing: Math.round(8*saver.u)
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData[0]; font.family: saver.fontName; font.capitalization: saver.caps; font.bold: !saver.wideFace; font.pixelSize: Math.round(32*saver.fu); color: Qt.rgba(saver.acc.x, saver.acc.y, saver.acc.z, 1) }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData[1]; font.family: saver.fontName; font.capitalization: saver.caps; font.pixelSize: Math.round(26*saver.fu); color: saver.text }
+                }
+            }
+        }
+    }
+    // The team on show, with what its ship is good at.
+    Item {
+        id: teamCard
+        objectName: "teamCard"
+        visible: opacity > 0; opacity: saver.choosing ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 250 } }
+        width: Math.round(1120*saver.u); height: Math.round(250*saver.u)
+        anchors.horizontalCenter: parent.horizontalCenter; y: saver.height - height - Math.round(64*saver.u)
+        CutBox { anchors.fill: parent; color: saver.chip; edge: Math.max(1, Math.round(2*saver.u)); edgeColor: saver.chipEdge }
+        Text { anchors.verticalCenter: parent.verticalCenter; x: Math.round(36*saver.u); text: "\u25c0"; font.family: saver.fontName; font.capitalization: saver.caps; font.pixelSize: Math.round(34*saver.fu); color: saver.text }
+        Text { anchors.verticalCenter: parent.verticalCenter; x: parent.width - width - Math.round(36*saver.u); text: "\u25b6"; font.family: saver.fontName; font.capitalization: saver.caps; font.pixelSize: Math.round(34*saver.fu); color: saver.text }
+        Text { id: teamName; objectName: "teamName"; anchors.horizontalCenter: parent.horizontalCenter; y: Math.round(26*saver.u); text: saver.craft.name; font.family: saver.fontName; font.capitalization: saver.caps; font.bold: !saver.wideFace; font.pixelSize: Math.round(44*saver.fu); color: "#ffffff" }
+        Grid {
+            anchors.horizontalCenter: parent.horizontalCenter; y: Math.round(110*saver.u); columns: 2; columnSpacing: Math.round(52*saver.u); rowSpacing: Math.round(22*saver.u)
+            Repeater {
+                model: 4
+                Row {
+                    readonly property int full: saver.craft.bars[index]
+                    readonly property int bar: index
+                    spacing: Math.round(16*saver.u)
+                    Text { objectName: "barName" + bar; width: Math.round(235*saver.u); text: saver.barNames[bar]; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 8; font.family: saver.fontName; font.capitalization: saver.caps; font.pixelSize: Math.round(26*saver.fu); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
+                    Row {
+                        spacing: Math.round(6*saver.u); anchors.verticalCenter: parent.verticalCenter
+                        Repeater { model: 5; Rectangle { width: Math.round(32*saver.u); height: Math.round(12*saver.u); color: index < full ? Qt.rgba(saver.acc.x, saver.acc.y, saver.acc.z, 1) : saver.divider } }
+                    }
+                }
+            }
+        }
+    }
     // How to take the wheel, and how it steers: each a few seconds, then gone.
     Text {
         id: hint
-        anchors.horizontalCenter: parent.horizontalCenter; y: Math.round(parent.height*0.2)
-        text: saver.playing ? saver.steerHint : saver.playHint
-        font.family: saver.fontName; font.pixelSize: Math.round(30*saver.u); color: "#ffffff"; style: Text.Outline; styleColor: "#000000"
+        anchors.horizontalCenter: parent.horizontalCenter; y: helpCard.visible ? helpCard.y + helpCard.height + Math.round(28*saver.u) : Math.round(parent.height*0.2)
+        property string said: ""            // a line of its own for a while: the music's name
+        text: said !== "" ? said : saver.choosing ? saver.chooseHint : saver.playing ? "" : saver.playHint
+        font.family: saver.fontName; font.capitalization: saver.caps; font.pixelSize: Math.round(30*saver.fu); color: "#ffffff"; style: Text.Outline; styleColor: "#000000"
         opacity: 0
-        onTextChanged: hinting.restart()
+        property bool back: false
+        onTextChanged: if (!back) hinting.restart()
         SequentialAnimation {
             id: hinting
             NumberAnimation { target: hint; property: "opacity"; to: 0.9; duration: 300 }
             PauseAnimation { duration: 4500 }
             NumberAnimation { target: hint; property: "opacity"; to: 0; duration: 700 }
+            ScriptAction { script: { hint.back = true; hint.said = ""; hint.back = false; } }
         }
     }
 }

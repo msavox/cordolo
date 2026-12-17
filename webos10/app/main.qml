@@ -181,6 +181,12 @@ WebOSWindow {
         // Settings → Remote button waiting for a press: the press may be the
         // button already bound to Homebar, whose launch must not hide the panel.
         if (win.visible && home.foreground && (home.buttonStep === "first" || home.buttonStep === "second")) return;
+        // HOMEs pressed while the TV was too busy to answer come all at once, and
+        // hiding and mapping in turn left a window that was up and not on screen
+        // (a B4, after an install). They are one wish: the panel.
+        var at = Date.now(), burst = at - homeAt < 120;
+        homeAt = at;
+        if (burst) { note("-> one of several"); burstTimer.restart(); return; }
         // Up means up on the screen too. A window that is shown but has no focus
         // is not on screen (after the TV wakes from standby, or under LG's
         // screensaver), and showing it again changes nothing: it is unmapped
@@ -192,6 +198,8 @@ WebOSWindow {
     // Taken down and put up again. Not within the launch itself: the QML host
     // shows the window once more as it finishes a relaunch, 2 ms after it was
     // hidden there, and a covered window stayed covered (a B4).
+    property real homeAt: 0
+    Timer { id: burstTimer; interval: 700; onTriggered: if (!win.visible || !home.foreground) win.show() }
     property bool saverNext: false
     property bool raceNext: false
     function mapAgain(saver, race) { hideTimer.stop(); saverNext = saver; raceNext = race === true; unmapTimer.restart(); }

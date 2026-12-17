@@ -73,4 +73,18 @@ class Tilt {
     if (res) res.end();
   }
 }
-module.exports = { Tilt, follow, turn };
+// A helper that was killed leaves its luna-send behind, and the sensors on: the
+// next one ends it, by its exact command.
+function endStale(fs, kill) {
+  fs = fs || require('fs'); kill = kill || ((pid) => process.kill(pid));
+  let n = 0;
+  let all = []; try { all = fs.readdirSync('/proc'); } catch (e) {}
+  for (const pid of all.filter((p) => /^\d+$/.test(p))) {
+    try {
+      const args = fs.readFileSync('/proc/' + pid + '/cmdline', 'utf8').split('\0');
+      if (/(^|\/)luna-send$/.test(args[0]) && args[1] === '-i' && args[2] === SENSOR) { kill(Number(pid)); n++; }
+    } catch (e) {}
+  }
+  return n;
+}
+module.exports = { Tilt, follow, turn, endStale };

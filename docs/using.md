@@ -118,6 +118,8 @@ cannot be removed. This changes the Home row only; it does not uninstall apps.
 | Tile | What it does |
 | :--- | :--- |
 | Dark screen | See [Dark screen](#dark-screen) |
+| Start screensaver | At once, without waiting for its timer; not with the Home panel |
+| Cordolo Race | The [screensaver](#screensaver)'s race, at the wheel; not with the Home panel |
 | Screensaver | Off, or after 1, 5, 10 or 20 minutes, see [Screensaver](#screensaver); not with the Home panel |
 | Sleep timer | The TV's own: off, or the minutes it offers |
 | Sound output | The outputs the TV's audio service names; no tile when there is only one |
@@ -224,16 +226,37 @@ OLED Care* (on unless switched off) they go slowly round the whole wheel, a turn
 every three minutes. Any button the TV passes to apps, other than OK, ends it
 and goes back to what was there; that press does nothing else.
 
-To play at once, open **Cordolo Race** in *Apps* (and make it a favourite).
+To play at once, open **Cordolo Race**, from the quick panel (▲) or
+from *Apps*, where it can be made a favourite. It begins with the choice of a team,
+◀ ▶ and then OK, which is kept for the next time:
 
-**OK takes the wheel** of the first ship, right where it is. Turn the Magic Remote
+| Team | Good at |
+|---|---|
+| Pucchiar | A bit of everything |
+| Mpress | Top speed; the bends and the knocks cost it more |
+| Barracuda | Turning; not the fastest |
+| Ampliphon | Turning and turbo, but fragile |
+| Chiattex | Turbo and strength; slow to turn |
+
+**OK takes the wheel** of the first ship, right where it is. The road widens for it. Turn the Magic Remote
 like a steering wheel to steer (however you hold it at that moment is straight
 ahead), hold OK for the turbo, whose charge comes back by itself, and go over the
-arrows on the road for a push. The road's bends pull outward, and the sides and the
-other ships cost speed. The chips show your place, the lap's time and your fastest
-lap, which is kept. ◀ ▶ steer too, for a remote without motion sensors; on a Magic
-Remote they put the pointer out, and the tilt with it, until the remote is moved.
+arrows on the road, now on one side and now on the other, for a push. The ship has
+weight: it slides on when you let go, and has to be caught. The bends throw it
+outward, the more the faster, and the sides and the other ships cost speed. The chips show your place, the lap's time and your fastest
+lap, which is kept. ◀ ▶ steer too, so a race needs no tilting at all, with any
+remote; on a Magic Remote they put the pointer out, and the tilt with it, until the remote is moved.
 Twenty seconds with nothing done, and the ship drives itself again; BACK ends it.
+The keys are shown with the teams, in the first seconds of a race, and again when
+nothing is done for a while.
+
+The screensaver is silent; at the wheel there are music, the engine and the effects,
+ and the sound of what is on screen is out of the way until you stop. The
+TV's volume keys work as always. The helper computes the sounds on the TV once, a
+minute and a half after it starts (some 40 MB, a few minutes): a race before that
+is silent. ▲ ▼ before and during a race go through the four pieces (Volt, Piston, Hyperion,
+Afterburn); *Launcher settings → Look → Race music* also has a different one each
+time, or none.
 
 ### ScummVM games
 
@@ -286,6 +309,7 @@ at *Larger* and the 12-hour clock:
 | Look | Language | *System language* (the TV's menu language, when it is one of the [languages](#languages)), or one of them by hand |
 | | Theme | Default, one of eight two-colour themes or one of four AMOLED (black) themes, see [Themes](themes.md) |
 | | OLED Care | On (default) or off: the [screensaver](#screensaver)'s colours go round the whole wheel |
+| | Race music | The music of *Cordolo Race*: Volt (default), Piston, Hyperion, Afterburn, a different one each time, or off |
 | | Shade behind Cordolo | On (default) or off: the dark shade under the name and the row, and the glow in the focused app's colour. Off leaves the picture as it is, in every theme; the settings menu keeps its shade so it stays readable |
 | | Text size | Normal, Large or Larger: the names, hints, labels and the menu grow; the tiles and pills keep their size (see *Tile size*), so the row still fits |
 | | Tile size | *Large* (default, the full tile), *Medium*, or *Small*: as tall as the input pills and shortcuts, so the Home row is level. It sets the first group of the Home row (the favourites, or the inputs with *Row order* set to *Inputs, then favourites*), the icons in *All applications* (smaller icons, more columns) and the tiles on the *System* page. On Home the first group still gets smaller when the rest of the row leaves too little room |
