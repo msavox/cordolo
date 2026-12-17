@@ -132,6 +132,7 @@ WebOSWindow {
         // Launching the regular app tile while takeover is enabled must bring
         // the Home instance forward, not leave two independent panels running.
         initialized = true;
+        if (startup && startup.saver === true) home.startSaver();
         home.http("/home", function(r) {
             win.backMode = r.backMode || "";
             if (!nativeHome && r.nativeHome) home.http("/launch?id=com.webos.app.home", function() { win.hide(); Qt.quit(); });
@@ -165,6 +166,14 @@ WebOSWindow {
         if (!initialized) return;
         note("launch " + JSON.stringify(launchParams || {}).slice(0, 160));
         if (isPreload(launchParams)) return;
+        // The helper's timer: the panel as a screensaver, whatever it was doing.
+        // With the panel open, an app launched from elsewhere covers it without
+        // a word: the window still says shown and active, so it is mapped anew.
+        if (launchParams && launchParams.saver === true) {
+            if (win.visible) { note("-> screensaver, mapped again"); mapAgain(true); }
+            else { note("-> screensaver"); show(); home.startSaver(); }
+            return;
+        }
         // Settings → Remote button waiting for a press: the press may be the
         // button already bound to Homebar, whose launch must not hide the panel.
         if (win.visible && home.foreground && (home.buttonStep === "first" || home.buttonStep === "second")) return;
@@ -173,13 +182,19 @@ WebOSWindow {
         // screensaver), and showing it again changes nothing: it is unmapped
         // and mapped anew. Before, that took a second HOME (the first hid it).
         if (win.visible && home.foreground && win.active) { note("-> hide"); hide(); }
-        else if (win.visible) { note("-> map again"); hideTimer.stop(); win.visible = false; remapTimer.restart(); }
+        else if (win.visible) { note("-> map again"); mapAgain(false); }
         else { note("-> show"); show(); }
     }
-    Timer { id: remapTimer; interval: 60; onTriggered: show() }
+    // Taken down and put up again. Not within the launch itself: the QML host
+    // shows the window once more as it finishes a relaunch, 2 ms after it was
+    // hidden there, and a covered window stayed covered (a B4).
+    property bool saverNext: false
+    function mapAgain(saver) { hideTimer.stop(); saverNext = saver; unmapTimer.restart(); }
+    Timer { id: unmapTimer; interval: 100; onTriggered: { win.visible = false; remapTimer.restart(); } }
+    Timer { id: remapTimer; interval: 200; onTriggered: { var saver = saverNext; show(); if (saver) home.startSaver(); } }
 
     function show() {
-        hideTimer.stop(); mapTimer.stop(); remapTimer.stop();
+        hideTimer.stop(); mapTimer.stop(); unmapTimer.stop(); remapTimer.stop(); saverNext = false;
         win.visible = true;
         // The window takes the focus too: the next HOME goes by it (see above).
         win.requestActivate();
@@ -200,14 +215,20 @@ WebOSWindow {
         } catch (e) { note("claims: " + e); }
     }
     function hide() {
+        unmapTimer.stop(); remapTimer.stop();
         home.foreground = false;   // runs the panel's 180 ms fade-out
         hideTimer.restart();
     }
+    // Another window can cover this one without unmapping it: then nothing is
+    // drawn anew. A short loss of the remote (a notice) does not count.
+    Timer { id: coveredTimer; property bool covered: false; interval: 2000; running: win.visible && !win.active; onTriggered: covered = true; onRunningChanged: if (!running) covered = false }
     Timer { id: hideTimer; interval: 200; onTriggered: win.visible = false }
 
     Panel {
         id: home
         anchors.fill: parent
+        covered: coveredTimer.covered
+        onSaverRateChanged: win.note("screensaver " + saverRate)
         foreground: !win.preloaded
         onCloseRequested: if (home.closeReason === "back") win.closeByBack(); else win.hide()
         // A timeout is not a BACK press: hide this overlay window only, so

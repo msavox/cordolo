@@ -17,7 +17,7 @@ function stage(app, target) {
     info.visible = false;
     info.closeOnBackground = false;
     fs.writeFileSync(path.join(target, 'appinfo.json'), JSON.stringify(info, null, 2));
-    ['main.qml', 'Panel.qml', 'FavouriteStore.qml', 'Strings.js', 'Themes.js', 'About.js', 'DeviceIcons.js', 'DeviceIcon.qml', 'CutBox.qml', 'input-icons', 'fonts', 'icon.png'].forEach(function (name) {
+    ['main.qml', 'Panel.qml', 'FavouriteStore.qml', 'Strings.js', 'Themes.js', 'About.js', 'DeviceIcons.js', 'DeviceIcon.qml', 'CutBox.qml', 'Saver.qml', 'input-icons', 'fonts', 'icon.png'].forEach(function (name) {
         var dest = path.join(target, name);
         if (existsLink(dest)) fs.unlinkSync(dest);
         fs.symlinkSync(path.join(app, name), dest);

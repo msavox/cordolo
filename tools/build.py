@@ -111,7 +111,7 @@ def webos10_ipk(spec, version):
     appinfo["version"] = package_version
     app_dir = "usr/palm/applications/%s/" % APP
     svc_dir = "usr/palm/services/%s/" % SERVICE
-    config = config_js(spec, version, "overlay", [("stockHome", False), ("exitTarget", True)])
+    config = config_js(spec, version, "overlay", [("stockHome", False), ("exitTarget", True), ("saver", True)])
     files = [
         (app_dir + "appinfo.json", json.dumps(appinfo, indent=2).encode()),
         (app_dir + "main.qml", (ROOT / "webos10/app/main.qml").read_bytes()),
@@ -123,7 +123,7 @@ def webos10_ipk(spec, version):
         (app_dir + "About.js", (ROOT / "ui/About.js").read_bytes()),
         (app_dir + "icon.png", (ROOT / "ui/icon.png").read_bytes()),
     ]
-    files += [(app_dir + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml")]
+    files += [(app_dir + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml", "Saver.qml")]
     files += [(app_dir + "input-icons/" + p.name, p.read_bytes()) for p in input_icon_files()]
     files += [(app_dir + "fonts/" + p.name, p.read_bytes()) for p in sorted((ROOT / "ui/fonts").iterdir())]
     files += [(svc_dir + p.name, p.read_bytes()) for p in sorted((ROOT / "webos10/helper").glob("*.js"))]
@@ -162,7 +162,7 @@ def release_files(spec, version):
     ]
     for name in ("Launcher.qml", "FavouriteStore.qml", "Strings.js", "Themes.js", "About.js", "icon.png"):
         files.append(("ui/" + name, (ROOT / "ui" / name).read_bytes()))
-    files += [("ui/" + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml")]
+    files += [("ui/" + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml", "Saver.qml")]
     files += [("ui/input-icons/" + p.name, p.read_bytes()) for p in input_icon_files()]
     files += [("ui/fonts/" + p.name, p.read_bytes()) for p in sorted((ROOT / "ui/fonts").iterdir())]
     for name in ("install.sh", "uninstall.sh", "apply.sh"):

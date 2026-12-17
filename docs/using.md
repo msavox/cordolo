@@ -118,6 +118,7 @@ cannot be removed. This changes the Home row only; it does not uninstall apps.
 | Tile | What it does |
 | :--- | :--- |
 | Dark screen | See [Dark screen](#dark-screen) |
+| Screensaver | Off, or after 1, 5, 10 or 20 minutes, see [Screensaver](#screensaver); not with the Home panel |
 | Sleep timer | The TV's own: off, or the minutes it offers |
 | Sound output | The outputs the TV's audio service names; no tile when there is only one |
 | Picture mode | The modes the TV offers for what is on screen |
@@ -207,6 +208,32 @@ row → Inputs and TV* switches the same list.
 The launcher's version, the TV's webOS and the variant (Home panel or
 overlay) are in the bottom-right corner.
 
+### Screensaver
+
+▲ on the Home row → *Screensaver* sets after how many minutes it comes: off (the
+default), 1, 5, 10 or 20. They count from the last button or movement of the
+pointer, and it comes only with no video playing: on a paused one, an app that
+shows a still picture, or an input with nothing on it. While it is set, LG's own
+screensaver does not come first; set to off, LG's comes as before. It needs the
+helper, so it is there with the overlay and as System HOME, not with the Home
+panel of older TVs.
+
+It is a race drawn live, not a film. The clock and the speed change corner every
+20 seconds. The colours start from the theme's; with *Launcher settings → Look →
+OLED Care* (on unless switched off) they go slowly round the whole wheel, a turn
+every three minutes. Any button the TV passes to apps, a click or the pointer
+ends it and goes back to what was there; that press does nothing else.
+
+### ScummVM games
+
+With [ScummVM](https://github.com/scummvm/scummvm) installed, each game in its
+list is in *Apps* too, and can be made a favourite or hidden like any app. It
+opens straight into the game. A game still open comes back as it was left;
+opening another closes it first, so save before that. Games are added and removed
+in ScummVM itself; one whose folder is missing is left out. The icons are the
+ScummVM project's own, downloaded from GitHub once for each game; until then, or
+for a game without one, ScummVM's icon stands in. Not with the Home panel.
+
 ### Dark screen
 
 The whole screen goes black over whatever is on, and the sound goes on: for
@@ -247,6 +274,7 @@ at *Larger* and the 12-hour clock:
 | About | About Cordolo | The version, a code to [buy me a coffee](https://buymeacoffee.com/rawin) and where the source is. The menu opens here |
 | Look | Language | *System language* (the TV's menu language, when it is one of the [languages](#languages)), or one of them by hand |
 | | Theme | Default, one of eight two-colour themes or one of four AMOLED (black) themes, see [Themes](themes.md) |
+| | OLED Care | On (default) or off: the [screensaver](#screensaver)'s colours go round the whole wheel |
 | | Shade behind Cordolo | On (default) or off: the dark shade under the name and the row, and the glow in the focused app's colour. Off leaves the picture as it is, in every theme; the settings menu keeps its shade so it stays readable |
 | | Text size | Normal, Large or Larger: the names, hints, labels and the menu grow; the tiles and pills keep their size (see *Tile size*), so the row still fits |
 | | Tile size | *Large* (default, the full tile), *Medium*, or *Small*: as tall as the input pills and shortcuts, so the Home row is level. It sets the first group of the Home row (the favourites, or the inputs with *Row order* set to *Inputs, then favourites*), the icons in *All applications* (smaller icons, more columns) and the tiles on the *System* page. On Home the first group still gets smaller when the rest of the row leaves too little room |

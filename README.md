@@ -37,7 +37,13 @@ way; its documentation, in [docs](docs/README.md), applies here.
   </tr>
 </table>
 
-- **Quick panel**: ▲ on the Home row for the sleep timer, the sound output, the
+- **Screensaver** (overlay and System HOME): a race of wireframe ships, drawn live
+  at up to 60 frames a second, after 1, 5, 10 or 20 minutes without a button and
+  with no video playing. *OLED Care* (*Look*) takes its colours slowly round the
+  whole wheel, so every colour of pixel gets its turn.
+- **ScummVM games as apps** (overlay and System HOME): each game in ScummVM's
+  list is a tile of its own, with its icon, and opens straight into the game.
+- **Quick panel**: ▲ on the Home row for the screensaver, the sleep timer, the sound output, the
   picture mode, the panel light and *Dark screen*, without leaving what is on.
 - **Live inputs** (*Inputs → Light on inputs that are on*): a small light on
   each input whose device is on, as far as the TV can tell. Behind a receiver,

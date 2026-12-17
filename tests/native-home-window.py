@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as tmp:
  other=QWindow();other.resize(100,100);other.show();other.requestActivate();rp.wait(200)
  if not win.property('active'):
   seen=[];win.visibleChanged.connect(lambda v:seen.append(v))
-  engine.rootContext().setContextProperty('params',{'n':1});rp.wait(300)
+  engine.rootContext().setContextProperty('params',{'n':1});rp.wait(600)
   assert win.property('visible') is True and win.property('active') is True,'HOME hid an inactive window'
   assert seen[:2]==[False,True],('shown but inactive: unmapped and mapped again',seen)
   print('PASS HOME on a shown but inactive window maps it again and shows it')
@@ -44,6 +44,18 @@ with tempfile.TemporaryDirectory() as tmp:
  # webOS 11 (issue #16): BACK only hid the window and the TV kept the remote on
  # the hidden Home, so the card underneath is launched again to take it back.
  home=[o for o in win.findChildren(object) if o.property('closeReason') is not None][0]
+ # The helper's screensaver: over a hidden panel at once, over an open one after
+ # the window has been taken down, and not within the launch itself.
+ for up in (False,True):
+  if bool(win.property('visible'))!=up:engine.rootContext().setContextProperty('params',{'s':up});rp.wait(600)
+  steps=[];take=lambda v:steps.append(v);win.visibleChanged.connect(take)
+  engine.rootContext().setContextProperty('params',{'saver':True});assert bool(win.property('visible')) is True
+  rp.wait(700);win.visibleChanged.disconnect(take)
+  assert steps==([False,True] if up else [True]),(up,steps)
+  assert home.property('saverOn') is True and home.property('dark') is True
+  engine.rootContext().setContextProperty('params',{'h':up});rp.wait(600)
+  assert win.property('visible') is False and home.property('saverOn') is False
+ print('PASS screensaver launch: over a hidden and an open panel, HOME ends it')
  if not win.property('visible'):engine.rootContext().setContextProperty('params',{'n':2});rp.wait(300)
  # BACK closes on its release: the window stays for the release the compositor delivers.
  from PySide6.QtTest import QTest

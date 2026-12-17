@@ -17,6 +17,8 @@ const { AfterExit, cardOf } = require('./after-exit');
 const { Preloader, panelRunning, foregroundSafe } = require('./preload');
 const measureIcon = require('./mono').measure;
 const setup = require('./setup');
+const { Saver } = require('./saver');
+const { ScummVM, ID: SCUMMVM, PREFIX: GAME } = require('./scummvm');
 // One copy of the request guard, shared/guard.js: tools/build.py puts it next to
 // this file in the package, in the source tree it is two folders up.
 let guard;
@@ -118,6 +120,16 @@ function monoFor(icon) {
   } catch (e) { return null; }
 }
 
+// ScummVM's games, each as an app (scummvm.js). The icons come with curl,
+// as the updates do (update.sh).
+const scummvm = new ScummVM({
+  folder: '/media/developer/apps/usr/palm/applications/' + SCUMMVM,
+  cache: CACHE,
+  luna: luna,
+  fetch: (url, done) => execFile('curl', ['-sSfL', '-m', '30', url], { encoding: 'buffer', maxBuffer: 4e6 }, (e, out) => done(e ? null : out)),
+  log: (text) => note(text)
+});
+
 async function inventory() {
   // open: the ids the app manager has running, for the panel's mark on open apps.
   const [r, running] = await Promise.all([
@@ -135,6 +147,11 @@ async function inventory() {
     const icon = cachedIcon(p.id, p.largeIcon || p.icon);
     apps.push({ id: p.id, title: p.title || p.id, icon: icon, mono: monoFor(icon),
                 removable: p.removable === true && p.systemApp !== true });
+  }
+  const own = apps.find((a) => a.id === SCUMMVM);
+  if (own) for (const g of scummvm.list()) {
+    const icon = g.icon || own.icon;
+    apps.push({ id: g.id, title: g.title, icon: icon, mono: monoFor(icon), removable: false });
   }
   return { returnValue: true, apps, open };
 }
@@ -272,6 +289,7 @@ const server = http.createServer(async (req, res) => {
       const id = String(query.id || '');
       if (!known.size) { const inv = await inventory(); if (inv.apps) known = new Set(inv.apps.map((a) => a.id)); }
       if (!known.has(id) && !SYSTEM_IDS.test(id)) return send(res, 403, { returnValue: false, errorText: 'unknown id' });
+      if (id.startsWith(GAME)) return send(res, 200, await scummvm.launch(id));
       if (id === 'com.webos.app.home') returner.noteHomeRequest();
       // Launch parameters (the Settings page to open) as JSON, up to 2 KB.
       const params = {};
@@ -406,7 +424,8 @@ server.on('error', (e) => console.error('rawin-launcher http: ' + e.message));
 server.listen(HTTP_PORT, '127.0.0.1');
 
 // The weather and the page to choose its place on a phone (shared/setup.js).
-setup.start(BASE);
+// The quick panel's screensaver timer is the helper's (saver.js, below).
+setup.start(BASE, { saver: { item: () => saver.item(), set: (v) => saver.set(v) } });
 
 // --- After an app exits, or LG Home shows up: back to the last input --------
 
@@ -448,7 +467,7 @@ let frontState = 'unknown';
 function onForeground(payload) {
   if (!payload || !payload.foregroundAppInfo) return;
   const card = cardOf(payload);
-  if (card !== returner.card) note('card ' + (card || 'empty'));
+  if (card !== returner.card) { note('card ' + (card || 'empty')); saver.touched(); }
   returner.onForeground(card);
   const ids = (payload.foregroundAppInfo || []).map((a) => a.appId || '');
   const state = ids.length && !foregroundSafe(ids) ? 'app' : 'free';
@@ -481,6 +500,24 @@ const preloader = new Preloader({
   },
   log: note
 });
+const saver = new Saver({
+  value: readSettings().saver,
+  save: (value) => saveSettings({ saver: value }),
+  luna: luna,
+  subscribe: (uri, params, take) => {
+    const sub = service.subscribe(uri, params);
+    sub.on('response', (m) => take(m.payload));
+    return sub;
+  },
+  launch: () => {
+    const id = nativeHome() ? 'com.webos.app.home' : APP;
+    if (nativeHome()) returner.noteHomeRequest();
+    return luna('luna://com.webos.applicationManager/launch', { id: id, params: { saver: true } });
+  },
+  log: note
+});
+saver.start();
+
 setInterval(() => { if (!nativeHome()) preloader.tick(frontState).catch(() => {}); }, 10000);
 try {
   const sub = service.subscribe('luna://com.webos.applicationManager/getForegroundAppInfo', { extraInfo: true, subscribe: true });

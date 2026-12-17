@@ -1,0 +1,391 @@
+// The screensaver: a race of wireframe ships, drawn by the GPU. Everything is a
+// grid of points (GridMesh) that a vertex shader bends into the road, its gates,
+// the ground, the city and the ships; a fragment shader draws only the grid's
+// lines. The meshes are drawn far to near, black between their lines, so what is
+// near covers what is far without a depth buffer. The whole world repeats after
+// 14400 units, so no position grows until it loses precision.
+// The shaders are plain GLSL ES 2 for Qt 5 and draw straight in clip space.
+import QtQuick 2.6
+
+Item {
+    id: saver
+    property bool running: true
+    property color accent: "#FFD600"
+    property color second: "#7C8798"
+    property bool care: true            // OLED care: the colours go round the wheel
+    property real detail: 1             // the scene's size against the screen's
+    property real u: Math.min(width/1920, height/1080)
+    property string fontName: ""
+    property string clock: ""
+    property string day: ""
+    property color chip: "#232324"
+    property color chipEdge: "#3d3d3e"
+    property color text: "#d3d3d3"
+    property color divider: "#33ffffff"
+    property int frames: 0              // drawn, and those that came late
+    property int late: 0
+
+    // --- The race, one step each 60th of a second ---------------------------
+    readonly property int world: 14400
+    readonly property real lap: 180     // seconds for a whole turn of the colours
+    property real now: 0
+    property real pos: 0
+    property real speed: 0
+    property real boost: 0
+    property real hueAt: 0
+    property real drift: 0
+    property vector4d packA
+    property vector4d packB
+    property vector4d s0
+    property vector4d s1
+    property vector4d s2
+    property vector4d s3
+    property vector4d s4
+    property int shownSpeed: 0
+    property var vp: Qt.matrix4x4()
+    property vector3d acc: Qt.vector3d(1, 0.84, 0)
+    property vector3d sec: Qt.vector3d(0.49, 0.53, 0.6)
+    property string shotKey: ""
+    property real sideAt: 0
+    property real sideX: 1
+    property int corner: Math.floor(now/20) % 4
+    readonly property var cx: [[40, 29], [9, 63]]
+    readonly property var cy: [[13, 34], [4.5, 76]]
+    readonly property var shots: [["chase", 8], ["side", 2.4], ["nose", 6], ["side", 2.2], ["back", 4.5], ["chase", 7], ["side", 2.4], ["side", 2.2]]
+    readonly property real fp: 2*Math.PI/world
+
+    function wave(list, w, kind) {
+        var s = 0;
+        for (var i=0; i<list.length; i++) {
+            var f = list[i][1]*fp;
+            s += kind === 2 ? -list[i][0]*f*f*Math.sin(f*w) : list[i][0]*Math.sin(f*w);
+        }
+        return s;
+    }
+    function bankAt(w) { return Math.max(-0.75, Math.min(0.75, 75*wave(cx, w, 2))); }
+    function onTrack(d, x, y) {
+        var w = pos + d, b = bankAt(w), c = Math.cos(b), s = Math.sin(b);
+        return Qt.vector3d(wave(cx, w, 0) + x*c + y*s, wave(cy, w, 0) - x*s + y*c, d);
+    }
+    function lane(i, t) {
+        return i === 0 ? 4.2*Math.sin(t*0.9) + 1.8*Math.sin(t*2.1) : 5.4*Math.sin(t*(0.7 + 0.13*i) + i*2.1) + 1.4*Math.sin(t*2.3 + i);
+    }
+    function ahead(i, t) { return i === 0 ? 0 : [0, 15, -13, 30, 48][i] + (8 + i)*Math.sin(t*(0.43 + 0.07*i) + i*1.7); }
+    function view(eye, look, roll, fov) {
+        var f = look.minus(eye).normalized(), r = Qt.vector3d(0, 1, 0).crossProduct(f).normalized(), up = f.crossProduct(r);
+        var c = Math.cos(roll), s = Math.sin(roll), r2 = r.times(c).minus(up.times(s)), u2 = up.times(c).plus(r.times(s));
+        // Upside down on purpose: the scene is a layer, whose rows run the other way.
+        var fy = 1/Math.tan(fov/2), n = 0.4, z = 2000, a = (z + n)/(z - n), b = -2*z*n/(z - n);
+        r2 = r2.times(fy*height/Math.max(1, width)); u2 = u2.times(-fy);
+        return Qt.matrix4x4(r2.x, r2.y, r2.z, -r2.dotProduct(eye), u2.x, u2.y, u2.z, -u2.dotProduct(eye),
+                            f.x*a, f.y*a, f.z*a, -f.dotProduct(eye)*a + b, f.x, f.y, f.z, -f.dotProduct(eye));
+    }
+    function advance(dt) {
+        now += dt;
+        boost = Math.pow(Math.max(0, Math.sin(now*0.55)), 6);
+        speed = (165 + 75*boost + 12*Math.sin(now*1.3))*1.15;
+        pos = (pos + speed*dt) % world;
+        drift = Math.max(0, Math.min(1, drift + (care ? dt : -dt)/3));
+        if (care) hueAt += dt;
+    }
+    function hueColor(h, s, v) { var c = Qt.hsva(h - Math.floor(h), s, v, 1); return Qt.vector3d(c.r, c.g, c.b); }
+    function colours() {
+        var a = Qt.vector3d(accent.r, accent.g, accent.b), b = Qt.vector3d(second.r, second.g, second.b);
+        if (drift > 0) {
+            var h = (Math.max(0, accent.hsvHue) + hueAt/lap) % 1, m = drift*drift*(3 - 2*drift);
+            // Pure blue is hard to see: a little lighter there.
+            var blue = Math.max(0, 1 - Math.abs(h - 2/3)*7)*0.2;
+            a = a.times(1 - m).plus(hueColor(h, 1 - blue, 1).times(m));
+            b = b.times(1 - m).plus(hueColor(h + 150/360, 0.75, 0.72).times(m));
+        }
+        acc = a; sec = b;
+    }
+    function aim() {
+        var loop = 0, i, x, name, len;
+        for (i=0; i<shots.length; i++) loop += shots[i][1];
+        x = now % loop;
+        for (i=0; x > shots[i][1]; i++) x -= shots[i][1];
+        name = shots[i][0]; len = shots[i][1];
+        var key = Math.floor(now/loop) + "-" + i, L = lane(0, now), turn = bankAt(pos), fov = 1.12 + 0.32*boost, roll = 0, cam, across, eye, look, way = 1, own = true;
+        if (key !== shotKey) { shotKey = key; sideAt = pos + speed*len*0.52; sideX = Math.floor(now*7) % 2 ? 1 : -1; }
+        if (name === "side") {
+            cam = sideAt - pos;
+            if (cam > world/2) cam -= world; else if (cam < -world/2) cam += world;
+            across = sideX*14.5; eye = onTrack(cam, across, 3.4 + 1.5*Math.sin(now));
+            look = onTrack(Math.max(-70, Math.min(70, cam*0.06)), L*0.6, 1.6);
+            way = cam < 0 ? 1 : -1; roll = sideX*0.12*way; fov = 0.62 + 0.55*Math.exp(-Math.abs(cam)/45);
+        } else if (name === "nose") {
+            cam = 5; across = L; eye = onTrack(5, L, 2); look = onTrack(45, L*0.5, 1.6); roll = turn*0.95 + 0.05*Math.cos(now*0.9); fov += 0.22; own = false;
+        } else if (name === "back") {
+            cam = 17; across = L*0.5 + 2*Math.sin(now*0.7); eye = onTrack(17, across, 3.2); look = onTrack(-12, L*0.7, 1.4); way = -1; roll = -turn*0.8;
+        } else {
+            cam = -11.5; across = lane(0, now - 0.28)*0.82; eye = onTrack(-11.5, across, 5.1 - 0.9*boost); look = onTrack(24, L*0.55, 1.5); roll = turn*0.75;
+        }
+        var shake = (0.05 + 0.12*boost)*1.15;
+        eye = Qt.vector3d(eye.x + shake*Math.sin(now*47), eye.y + shake*Math.sin(now*59 + 1), eye.z);
+        vp = view(eye, look, roll, fov);
+        packA = Qt.vector4d(pos, cam, way, now % 1000);
+        packB = Qt.vector4d(0.6 + boost, scene.height/1080, across, 0);
+        var list = [];
+        for (i=0; i<5; i++) list.push([way*ahead(i, now), i]);
+        list.sort(function(a, b) { return b[0] - a[0]; });
+        s0 = place(list[0][1], eye, own); s1 = place(list[1][1], eye, own); s2 = place(list[2][1], eye, own); s3 = place(list[3][1], eye, own); s4 = place(list[4][1], eye, own);
+    }
+    // A ship as the shader takes it: lane, distance, roll, and its height with
+    // its number times ten; number 9 is not drawn.
+    function place(i, eye, own) {
+        var d = ahead(i, now), l = lane(i, now), v = (lane(i, now + 0.05) - l)/0.05;
+        var shown = (i > 0 || own) && (d < 18 || clear(eye, onTrack(d, l, 2.6)));
+        return Qt.vector4d(l, d, Math.max(-0.8, Math.min(0.8, v*0.075)), 0.14*Math.sin(now*5 + i) + 10*(shown ? i : 9));
+    }
+    // Whether the road's own crest is not in between.
+    function clear(eye, p) {
+        for (var i=2; i<8; i++) {
+            var q = eye.plus(p.minus(eye).times(i/8)), w = pos + q.z, b = bankAt(w), c = Math.cos(b), s = Math.sin(b);
+            var x = q.x - wave(cx, w, 0), y = q.y - wave(cy, w, 0);
+            if (Math.abs(x*c - y*s) < 9.5 && x*s + y*c < -0.2) return false;
+        }
+        return true;
+    }
+    function frame(steps) { for (var i=0; i<steps; i++) advance(period); if (care || drift > 0 || frames === 0) colours(); aim(); if (frames++ % 15 === 0) shownSpeed = Math.round(speed*0.46)*10; }
+    // Driven by the screen's own refresh: each frame moves on by a whole number
+    // of the screen's periods (a 60th of a second, or a 50th where the TV shows
+    // a 50 Hz channel), so the clock's jitter never shows.
+    property real beat: 0
+    property real lastAt: 0
+    property real owed: 0
+    property real period: 1/60
+    property int steady: 0
+    NumberAnimation on beat { from: 0; to: 1; duration: 1000; loops: Animation.Infinite; running: saver.running }
+    onBeatChanged: {
+        var t = Date.now(), dt = (t - lastAt)/1000;
+        lastAt = t;
+        if (!(dt >= 0 && dt < 0.25)) { owed = 0; dt = period; }
+        // Forty frames in a row nearer to the other period: the screen changed.
+        var other = period > 0.018 ? 1/60 : 1/50;
+        average += (dt - average)*0.05;
+        steady = Math.abs(average - other) < 0.0012 ? steady + 1 : 0;
+        if (steady > 40) { period = other; steady = 0; }
+        owed += dt;
+        var n = Math.round(owed/period);
+        if (n < 1) return;
+        owed -= n*period;
+        if (n > 1) late++;
+        frame(n);
+    }
+    property real average: 1/60
+    Component.onCompleted: { now = Math.random()*600; pos = Math.random()*world; hueAt = 0; frame(1); }
+
+    // --- The scene ------------------------------------------------------------
+    Rectangle { anchors.fill: parent; color: "#000000" }
+    readonly property string common: "
+#ifdef GL_ES
+precision highp float;
+#endif
+attribute vec4 qt_Vertex; attribute vec2 qt_MultiTexCoord0;
+uniform mat4 vp; uniform vec4 a_; uniform vec4 b_;
+#define pos a_.x
+#define camD a_.y
+#define dir a_.z
+#define time a_.w
+#define pulse b_.x
+#define far 580.
+varying vec2 q;varying float vf;varying vec4 e;
+vec2 c(float d){float w=pos+d;return vec2(40.00000000*sin(0.01265364*w)+9.00000000*sin(0.02748894*w),13.00000000*sin(0.01483530*w)+4.50000000*sin(0.03316126*w));}
+vec2 c1(float d){float w=pos+d;return vec2(0.50614548*cos(0.01265364*w)+0.24740042*cos(0.02748894*w),0.19285888*cos(0.01483530*w)+0.14922565*cos(0.03316126*w));}
+float bank(float d){float w=pos+d;return clamp(-75.*(0.00640458*sin(0.01265364*w)+0.00680077*sin(0.02748894*w)),-.75,.75);}
+float hash(vec2 p){p=mod(p,vec2(289.,3600.));vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+// Row r of a mesh, drawn far to near, on the world's own grid of step S.
+float row(float r,float rows,float back,float S){return floor((pos+camD)/S)+dir*(rows-r-back);}
+void put(vec3 p){gl_Position=vp*vec4(p,1.);float w=gl_Position.w;vf=exp(-max(w,0.)/far*2.6)*smoothstep(far,far*.8,w);}
+vec3 on(float d,float x,float y){float b=bank(d);vec2 p=c(d);return vec3(p.x+x*cos(b)+y*sin(b),p.y-x*sin(b)+y*cos(b),d);}
+"
+    readonly property string lines: "#ifdef GL_ES
+#extension GL_OES_standard_derivatives : enable
+precision highp float;
+#endif
+varying vec2 q;varying float vf;varying vec4 e;uniform vec3 acc;uniform vec3 sec;uniform vec4 a_; uniform vec4 b_;
+#define time a_.w
+#define px b_.y
+
+float gw(float a,float r){a=max(0.,1.-a*r);return a*a;}
+float ln(float x,float w){float f=max(fwidth(x),1e-5);float a=abs(fract(x-.5)-.5)/f/px;return ((1.-smoothstep(w-.6,w+.6,a))+.2*gw(a,.12))*clamp(.42/f,0.,1.);}
+float at(float x,float p,float w){float f=max(fwidth(x),1e-5);float a=abs(x-p)/f/px;return (1.-smoothstep(w-.6,w+.6,a))+.25*gw(a,.09);}
+float eg(float x,float w){float f=max(fwidth(x),1e-5);float a=abs(fract(x-.5)-.5)/f/px;return (1.-smoothstep(w-.6,w+.6,a))+.25*gw(a,.09);}
+float af(float x,float p,float w,float f){float a=abs(x-p)/f/px;return (1.-smoothstep(w-.6,w+.6,a))+.25*gw(a,.09);}
+void o(vec3 k,float a){gl_FragColor=vec4(k*vf,a);}"
+
+    Item {
+        id: scene
+        width: Math.round(saver.width*saver.detail); height: Math.round(saver.height*saver.detail)
+        visible: false; layer.enabled: true; layer.smooth: true
+        // The ground: facets of random height that grow away from the road.
+        ShaderEffect {
+            anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(40, 52) }
+            cullMode: ShaderEffect.NoCulling
+            property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property vector3d acc: saver.acc; property vector3d sec: saver.sec
+            vertexShader: saver.common + "
+void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(40.,52.)+.5);float S=12.;float k=row(uv.y,52.,6.,S);float d=k*S-pos;float x=uv.x-20.;
+ float out_=smoothstep(2.,13.,abs(x));float h=hash(vec2(x+40.,mod(k,1200.)));
+ float y=c(d).y-13.+h*h*46.*out_;q=vec2(uv.x,k);e=vec4(h*out_);put(vec3(c(d).x+x*(S+abs(x)*.45),y,d));}"
+            fragmentShader: saver.lines + "
+void main(){float l=max(ln(q.x,.7),ln(q.y,.7));o(sec*l*(.4+.8*e.x),1.);}"
+        }
+        // The city: boxes of four rows of points (foot, top, roof, jump to the next).
+        ShaderEffect {
+            anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(4, 348) }
+            cullMode: ShaderEffect.BackFaceCulling
+            property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property vector3d acc: saver.acc; property vector3d sec: saver.sec
+            vertexShader: saver.common + "
+void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(4.,348.)+.5);float i=floor(uv.y/4.+.001);float r=uv.y-i*4.;float S=18.;
+ float sd=mod(i,2.)*2.-1.;float k=row(floor(i/2.),44.,3.,S);float d=k*S-pos;float kk=mod(k,800.);
+ float h=hash(vec2(sd+7.,kk)),h2=hash(vec2(sd+21.,kk)),h3=hash(vec2(sd+43.,kk));
+ float live=step(.34,h3);float a=(uv.x+.5)*1.5707963;vec2 f=vec2(cos(a),sin(a))*1.41421;
+ vec2 half_=vec2(4.+h2*6.,3.+h*4.5);float x=sd*(30.+h*h*95.);float H=(14.+pow(h2,2.5)*95.)*live;
+ vec2 b=c(d);float y=b.y-13.+(r<.5||r>2.5?0.:H);if(r>1.5)f*=0.;if(r>.5&&r<1.5)f*=.78;
+ q=vec2(uv.x,r);e=vec4(H/7.,h2,r>2.01?0.:1.,h3);if(live<.5||r>2.5){f*=0.;}
+ put(vec3(b.x+x+f.x*half_.x,y,d+f.y*half_.y));}"
+            fragmentShader: saver.lines + "
+void main(){float w=step(q.y,1.);float l=max(eg(q.x,.9),at(q.y,1.,.9));l=max(l,w*.55*ln(q.y*e.x,.6));
+ float lit=w*step(.8,fract(sin(floor(q.y*e.x)*17.3+floor(q.x)*5.1+e.w*91.)*43.7))*.16;
+ vec3 k=mix(sec,acc,step(.82,e.y));o(k*(l*.95+lit)*e.z,e.z>.99?1.:0.);}"
+        }
+        // Columns 0-16 the road, 17-24 a tube with cut corners over it (gates and
+        // tunnels): one mesh, so a near crest of the road covers the gates beyond it.
+        ShaderEffect {
+            anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(24, 150) }
+            cullMode: ShaderEffect.NoCulling
+            property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property vector3d acc: saver.acc; property vector3d sec: saver.sec
+            vertexShader: saver.common + "
+void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(24.,150.)+.5);float S=4.;float k=row(uv.y,150.,12.,S);float d=k*S-pos;float i=uv.x-17.;
+ float s=min(uv.x,16.)/8.-1.;float lip=max(0.,abs(s)-.87)*9.;
+ vec2 p=i<.5?vec2(9.6,1.2):i<1.5?vec2(13.5,3.):i<2.5?vec2(13.5,8.):i<3.5?vec2(8.,13.):i<4.5?vec2(-8.,13.):i<5.5?vec2(-13.5,8.):i<6.5?vec2(-13.5,3.):vec2(-9.6,1.2);
+ if(i<-.5)p=vec2(s*9.5,lip);q=vec2(i<-.5?s:i,k);e=vec4(uv.x,0.,0.,0.);put(on(d,p.x,p.y));}"
+            fragmentShader: saver.lines + "
+void road(){float s=abs(q.x);float ed=at(s,.985,1.6)+at(s,.875,1.);float gr=ln(q.y*.5,.8)*.5*step(s,.875)+ln(q.x*4.,.6)*.22*step(s,.875);
+ float tri=ln(q.y,1.2)*step(.875,s)*.8;
+ // boost chevrons, a run of them every 36 rows, lit one after the other
+ float z=mod(q.y,36.);float on_=step(z,10.)*step(s,.34);float v=fract((z+s*5.)*.5);float ch=on_*smoothstep(.0,.08,v)*(1.-smoothstep(.42,.5,v));
+ ch*=.45+.75*step(.5,fract((z+s*5.)*.1-time*2.4));
+ o(acc*(ed*1.05+tri+ch*.8)+sec*gr,.94);}
+ void tube(){float fk=max(fwidth(q.y),1e-5);float m=mod(q.y,300.);float t=step(200.,m)*step(m,272.);float g=mod(m,18.);float gt=(1.-t)*step(g,1.);
+ float ring=ln(q.y*.5,1.)*.75;float ed=ln(q.x,1.2);float run=step(.86,fract(q.y*.0833-time*1.7))*step(abs(fract(q.x)-.5),.16)*step(2.,q.x)*step(q.x,5.);
+ vec3 a=sec*ring*.9+acc*(ed*.6+run*.95);vec3 b=acc*(af(g,.05,1.2,fk)+af(g,.95,1.2,fk)+eg(q.x,1.)*.8);
+ if(t+gt<.5)discard;o(mix(b,a,t),t>.5?.96:.6);}
+ void main(){if(e.x<=16.)road();else if(e.x>=17.)tube();else discard;}"
+        }
+        // Streaks of speed.
+        ShaderEffect {
+            anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(1, 360) }
+            cullMode: ShaderEffect.NoCulling
+            property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property vector3d acc: saver.acc; property vector3d sec: saver.sec
+            vertexShader: saver.common + "
+void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(1.,360.)+.5);float i=floor(uv.y/3.+.001);float r=uv.y-i*3.;float h=hash(vec2(i,3.)),h2=hash(vec2(i,9.)),h3=hash(vec2(i,27.));
+ float d=mod(h*260.-pos*1.25,260.)-30.+camD;float a=h2*6.2831853;float R=13.+h3*26.;float y=sin(a)*R+6.;
+ vec3 p=on(d+(r>.5?9.*pulse:0.),cos(a)*R,max(y,-3.));q=uv;e=vec4(r>1.5?0.:1.);p.y+=(uv.x-.5)*.09;p.x+=(uv.x-.5)*.09;put(p);}"
+            fragmentShader: saver.lines + "
+void main(){o(mix(acc,vec3(1.),.45)*step(.99,e.x)*.75,0.);}"
+        }
+        // The light behind the ships, then the ships, five to a mesh,
+        // the farthest first. Each is one of five builds (by its number) of five hulls:
+        // a body, a pair outside it and a pair on it, as lofts between two ends with a
+        // waist: r and n the rear and nose centres, r.w where the waist is, n.w the
+        // lean outward, w the half sizes at the rear and waist, t at the nose, t.z its light.
+        ShaderEffect {
+            anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(2, 134) }
+            cullMode: ShaderEffect.NoCulling
+            property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property vector3d acc: saver.acc; property vector3d sec: saver.sec
+            property vector4d s0: saver.s0; property vector4d s1: saver.s1; property vector4d s2: saver.s2; property vector4d s3: saver.s3; property vector4d s4: saver.s4
+            vertexShader: saver.common + "
+uniform vec4 s0; uniform vec4 s1; uniform vec4 s2; uniform vec4 s3; uniform vec4 s4; uniform vec3 acc; uniform vec3 sec; varying vec3 hull; varying float sl;
+vec4 slot(float k){return k<.5?s0:k<1.5?s1:k<2.5?s2:k<3.5?s3:s4;}
+vec3 tint(float i){return i<.5?acc:i<1.5?vec3(.92,.94,.97):i<2.5?min(sec*1.5,vec3(1.)):i<3.5?mix(acc,vec3(1.),.55):min(sec*1.1+.25,vec3(1.));}
+void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(2.,134.)+.5);float k_=floor((uv.y+.001)/27.);uv.y-=k_*27.;vec4 sh=slot(k_);float id=floor(sh.w*.1+.5);sh.w-=id*10.;hull=tint(id);sl=k_;float v=uv.y/26.;float x=uv.x-1.;float d=sh.y-3.-v*(26.+20.*pulse);q=vec2(x,v);e=vec4(0.);put(on(d,sh.x+x*(1.5-v*.5),1.45+sh.w-v*.5));if(id>8.5)gl_Position=vec4(0.,0.,-2.,1.);}"
+            fragmentShader: saver.lines + "
+varying vec3 hull; varying float sl;void main(){if(abs(fract(sl+.5)-.5)>.0005)discard;float a=at(abs(q.x),.96,1.3)+at(q.x,0.,1.)*.5+.07;a*=pow(1.-q.y,1.6);o(hull*a,0.);}"
+        }
+        ShaderEffect {
+            anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(8, 249) }
+            cullMode: ShaderEffect.FrontFaceCulling
+            property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property vector3d acc: saver.acc; property vector3d sec: saver.sec
+            property vector4d s0: saver.s0; property vector4d s1: saver.s1; property vector4d s2: saver.s2; property vector4d s3: saver.s3; property vector4d s4: saver.s4
+            vertexShader: saver.common + "
+uniform vec4 s0; uniform vec4 s1; uniform vec4 s2; uniform vec4 s3; uniform vec4 s4; uniform vec3 acc; uniform vec3 sec; varying vec3 hull;
+vec4 slot(float k){return k<.5?s0:k<1.5?s1:k<2.5?s2:k<3.5?s3:s4;}
+vec3 tint(float i){return i<.5?acc:i<1.5?vec3(.92,.94,.97):i<2.5?min(sec*1.5,vec3(1.)):i<3.5?mix(acc,vec3(1.),.55):min(sec*1.1+.25,vec3(1.));}
+void build(float id,float part,out vec4 r,out vec4 n,out vec4 w,out vec3 t){
+ if(id<0.5){if(part<.5){r=vec4(0.,.05,-2.6,.35);n=vec4(0.,0.,2.4,0.);w=vec4(.7,.35,1.05,.55);t=vec3(.25,.12,.9);}
+  else if(part<1.5){r=vec4(1.75,-.1,-3.1,.4);n=vec4(1.4,-.15,4.7,0.);w=vec4(.42,.36,.42,.34);t=vec3(.1,.08,1.);}
+  else{r=vec4(1.,.8,-3.,.4);n=vec4(.9,.5,-.9,.35);w=vec4(.06,.6,.07,.42);t=vec3(.03,.1,0.);}}
+ else if(id<1.5){if(part<.5){r=vec4(0.,.1,-2.8,.35);n=vec4(0.,-.15,5.2,0.);w=vec4(.62,.5,.6,.52);t=vec3(.07,.05,1.);}
+  else if(part<1.5){r=vec4(1.95,-.1,-3.,.5);n=vec4(1.8,-.25,2.1,0.);w=vec4(.5,.42,.56,.4);t=vec3(.12,.07,1.);}
+  else{r=vec4(1.,0.,-1.9,.4);n=vec4(.9,-.05,1.2,0.);w=vec4(.85,.07,.9,.11);t=vec3(.3,.05,0.);}}
+ else if(id<2.5){if(part<.5){r=vec4(0.,.1,-2.4,.35);n=vec4(0.,.05,1.6,0.);w=vec4(1.35,.24,1.85,.45);t=vec3(.6,.12,1.);}
+  else if(part<1.5){r=vec4(1.6,-.05,-1.5,.4);n=vec4(.75,-.15,4.1,0.);w=vec4(.55,.2,.6,.24);t=vec3(.06,.05,0.);}
+  else{r=vec4(1.75,.5,-3.3,.4);n=vec4(1.35,.15,-.5,.8);w=vec4(.05,.6,.09,.4);t=vec3(.04,.05,0.);}}
+ else if(id<3.5){if(part<.5){r=vec4(0.,.15,-3.,.4);n=vec4(0.,-.15,4.3,0.);w=vec4(.5,.42,.85,.62);t=vec3(.1,.05,1.);}
+  else if(part<1.5){r=vec4(2.6,.25,-3.7,.4);n=vec4(2.5,.1,-.9,0.);w=vec4(.26,.3,.3,.32);t=vec3(.05,.05,1.);}
+  else{r=vec4(1.45,.1,-3.2,.35);n=vec4(.7,-.05,1.3,0.);w=vec4(1.15,.06,.95,.1);t=vec3(.1,.05,0.);}}
+ else{if(part<.5){r=vec4(0.,-.05,-2.5,.5);n=vec4(0.,-.15,3.,0.);w=vec4(1.05,.45,1.1,.55);t=vec3(.75,.22,.7);}
+  else if(part<1.5){r=vec4(1.65,.15,-3.1,.5);n=vec4(1.65,-.1,2.5,0.);w=vec4(.58,.6,.55,.52);t=vec3(.4,.18,1.);}
+  else{r=vec4(.55,.85,-2.9,.5);n=vec4(.5,.6,-.1,0.);w=vec4(.34,.3,.37,.32);t=vec3(.14,.08,1.);}}
+}
+void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(8.,249.)+.5);float k=floor((uv.y+.001)*.02);uv.y-=k*50.;vec4 sh=slot(k);float id=floor(sh.w*.1+.5);sh.w-=id*10.;hull=tint(id);
+ // Ten rows a hull: the middle of the rear, seven rings, the middle of the nose, the way to
+ // the next. Far outer hull, body, the pair on it, near outer hull: no depth is kept.
+ float i=floor(uv.y*.1+.001);float j=uv.y-i*10.;float near=b_.z>sh.x?1.:-1.;float part=i<.5||i>3.5?1.:i<1.5?0.:2.;float sd=i<.5||(i>1.5&&i<2.5)?-near:near;if(part<.5)sd=0.;
+ vec4 r,n,w;vec3 t;build(id>8.5?0.:id,part,r,n,w,t);
+ float v=clamp((j-1.)/6.,0.,1.);vec2 size=v<r.w?mix(w.xy,w.zw,smoothstep(0.,1.,v/r.w)):mix(w.zw,t.xy,pow((v-r.w)/(1.-r.w),1.5));
+ if(j<.5||j>7.5)size=vec2(0.);
+ float a=uv.x*.78539816+.3926991;vec2 o_=vec2(cos(a),sin(a))*size*1.08;vec3 l=mix(r.xyz,n.xyz,v);l.x=l.x*sd+o_.x+o_.y*n.w*sd;l.y+=o_.y;
+ float cr=cos(sh.z),sr=sin(sh.z);l.xy=vec2(l.x*cr+l.y*sr,-l.x*sr+l.y*cr);l*=1.12;
+ vec2 s=c1(sh.y);q=vec2(uv.x,j);e=vec4(j>8.5?0.:1.,t.z,part<.5?1.:0.,0.);vec3 p=on(sh.y,sh.x+l.x,1.5+sh.w+l.y);p.xy+=s*l.z;p.z+=l.z;put(p);if(id>8.5)gl_Position=vec4(0.,0.,-2.,1.);}"
+            fragmentShader: saver.lines + "
+varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,1.));
+ // The engine's light at the rear, and a lit canopy on the body.
+ float jet=e.y*(q.y<1.?.12+.85*q.y*q.y*q.y:.75*(1.-smoothstep(1.,2.2,q.y)));float glass=e.z*step(1.,q.x)*step(q.x,2.)*step(4.,q.y)*step(q.y,6.)*.4;
+ o(hull*(l*1.15+jet+glass+.07),1.);}"
+        }
+    }
+    ShaderEffectSource { anchors.fill: parent; sourceItem: scene; smooth: true }
+
+    // --- The clock and the speed, as the menu's own chips. Each goes to another
+    // corner every 20 seconds, so neither marks the screen.
+    Item {
+        id: clockChip
+        readonly property bool atLeft: saver.corner === 1 || saver.corner === 2
+        readonly property bool atTop: saver.corner < 2
+        width: Math.round(clockRow.width + 72*saver.u); height: Math.round(84*saver.u)
+        x: atLeft ? Math.round(80*saver.u) : saver.width - width - Math.round(80*saver.u)
+        y: atTop ? Math.round(64*saver.u) : saver.height - height - Math.round(64*saver.u)
+        CutBox { anchors.fill: parent; color: saver.chip; edge: Math.max(1, Math.round(2*saver.u)); edgeColor: saver.chipEdge }
+        Row {
+            id: clockRow
+            anchors.centerIn: parent; spacing: Math.round(27*saver.u)
+            Text { visible: saver.day !== ""; text: saver.day; font.family: saver.fontName; font.pixelSize: Math.round(28*saver.u); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
+            Rectangle { visible: saver.day !== ""; width: 1; height: Math.round(30*saver.u); color: saver.divider; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: saver.clock; font.family: saver.fontName; font.bold: true; font.pixelSize: Math.round(39*saver.u); color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+        }
+    }
+    Item {
+        width: Math.round(speedRow.width + 72*saver.u); height: clockChip.height
+        x: clockChip.atLeft ? saver.width - width - Math.round(80*saver.u) : Math.round(80*saver.u)
+        y: clockChip.atTop ? saver.height - height - Math.round(64*saver.u) : Math.round(64*saver.u)
+        CutBox { anchors.fill: parent; color: saver.chip; edge: Math.max(1, Math.round(2*saver.u)); edgeColor: saver.chipEdge }
+        Row {
+            id: speedRow
+            anchors.centerIn: parent; spacing: Math.round(15*saver.u)
+            Rectangle { width: Math.round(10*saver.u); height: width; radius: width/2; color: Qt.rgba(saver.acc.x, saver.acc.y, saver.acc.z, 1); anchors.verticalCenter: parent.verticalCenter }
+            // As wide as its widest, so the chip does not shake.
+            Text { id: speedText; text: saver.shownSpeed; width: speedTwin.implicitWidth; horizontalAlignment: Text.AlignRight; font.family: saver.fontName; font.bold: true; font.pixelSize: Math.round(39*saver.u); color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: "km/h"; font.family: saver.fontName; font.pixelSize: Math.round(28*saver.u); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
+        }
+        Text { id: speedTwin; visible: false; text: "0000"; font: speedText.font }
+    }
+}

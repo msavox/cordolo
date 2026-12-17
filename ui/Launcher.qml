@@ -473,7 +473,7 @@ FocusScope {
     readonly property int edgeDashes: 3
     readonly property int edgeInset: px(8)
     readonly property int edgeLength: px(150)
-    NumberAnimation on edgePhase { from: 0; to: 1; duration: shell.edgeLap; loops: Animation.Infinite; running: shell.cut && shell.foreground && !shell.dark && shell.settings.motion !== false }
+    NumberAnimation on edgePhase { from: 0; to: 1; duration: shell.edgeLap; loops: Animation.Infinite; running: shell.cut && shell.foreground && !shell.covered && !shell.dark && shell.settings.motion !== false }
     // The part of dash d that lies on side k (0 top, going right; 1 right, going
     // down; 2 bottom, going left; 3 left, going up), as [x, y, width, height];
     // a dash turning a corner lies on two sides at once.
@@ -810,7 +810,7 @@ FocusScope {
         var weather = s.weather !== false;
         var groups = [
             {title: "grp_about", keys: ["about"]},
-            {title: "grp_look", keys: ["lang", "theme"].concat(cut ? ["cutTitle"] : [], ["shade", "size", "favSize", "levelRow", "monoIcons", "openMark", "motion"])},
+            {title: "grp_look", keys: ["lang", "theme"].concat(cut ? ["cutTitle"] : [], ["shade", "size", "favSize", "levelRow", "monoIcons", "openMark", "motion"], Config.saver ? ["oledCare"] : [])},
             // Live TV is switched with the inputs, so the row stays one list.
             {title: "grp_home", keys: ["rowOrder", "sources", "maxFavourites", "homeShortcuts"].concat(s.homeCloseApps === true && memory ? ["closeAppsMode"] : [])},
             {title: "grp_inputs", keys: ["inputText"].concat(s.title !== false ? ["inputHeading"] : []).concat(["inputOverflow", "liveInputs"])},
@@ -842,7 +842,7 @@ FocusScope {
     // One setting as the menu shows it: its name, its value's name (or an
     // action's status), and what OK does with it.
     function settingFor(key) {
-        var names = {lang: "set_language", theme: "set_theme", size: "set_size", motion: "set_motion", shade: "set_shade", sort: "set_sort",
+        var names = {lang: "set_language", theme: "set_theme", size: "set_size", motion: "set_motion", oledCare: "set_oled_care", shade: "set_shade", sort: "set_sort",
                      showHidden: "set_hidden", exitTo: "set_exit", hours: "set_hours", title: "set_title", backup: "set_backup",
                      restore: "set_restore", update: "set_update", beta: "set_beta",
                      place: "set_place", units: "set_units", temperature: "set_temperature", about: "set_about", hints: "set_hints",
@@ -948,7 +948,7 @@ FocusScope {
             list = [{id: "24", title: t("val_hours_24")}, {id: "12", title: t("val_hours_12")}];
         } else if (key === "title") {
             list = [{id: true, title: t("val_name_show")}, {id: false, title: t("val_name_hide")}];
-        } else if (key === "motion" || key === "shade" || key === "beta" || key === "levelRow" || key === "weatherLeft" || key === "liveInputs") {
+        } else if (key === "motion" || key === "oledCare" || key === "shade" || key === "beta" || key === "levelRow" || key === "weatherLeft" || key === "liveInputs") {
             list = [{id: true, title: t("val_on")}, {id: false, title: t("val_off")}];
         }
         return list;
@@ -1071,6 +1071,8 @@ FocusScope {
             theme: Themes.ids.indexOf(s.theme) >= 0 ? s.theme : "cut_volt",
             size: ["normal", "large", "larger"].indexOf(s.size) >= 0 ? s.size : "normal",
             motion: s.motion !== false,
+            // The screensaver's colours go round the whole wheel; no key keeps it on.
+            oledCare: s.oledCare !== false,
             // The shade and the glow behind the row; no key keeps them.
             shade: s.shade !== false,
             sort: ["lg", "az", "used"].indexOf(s.sort) >= 0 ? s.sort : "lg",
@@ -2750,7 +2752,7 @@ FocusScope {
     }
     // LG's ids as people read them; one not known here is spelled out.
     function quickLabel(item, id) {
-        if (item.key === "sleepTimer") return id === "off" ? t("quick_off") : /^\d+$/.test(id) ? Strings.format(t("quick_minutes"), {n: id}) : quickSpelled(id);
+        if (item.key === "sleepTimer" || item.key === "saver") return id === "off" ? t("quick_off") : /^\d+$/.test(id) ? Strings.format(t("quick_minutes"), {n: id}) : quickSpelled(id);
         if (item.key === "soundOutput") {
             var both = /^tv_speaker_(.+)$/.exec(id);
             if (both) return t("snd_tv") + " + " + quickLabel(item, both[1]);
@@ -2831,6 +2833,17 @@ FocusScope {
     // the picture comes back and not the bar. HOME closes the panel as ever.
     property bool dark: false
     property real darkSince: 0
+    // The screensaver (Saver.qml): Dark screen with the race in place of the
+    // black, so it ends the same way, and by moving the pointer too. Started by
+    // the helper's timer (the window's saver launch), set in the quick panel.
+    property bool saverOn: false
+    // Set by a window that is still mapped but has lost the remote: nobody sees
+    // it, so it need not draw.
+    property bool covered: false
+    // How it runs, for the panel log: frames a second, over its first half minute.
+    property string saverRate: ""
+    function startSaver() { saverOn = true; startDark(); }
+    onDarkChanged: if (!dark) saverOn = false
     function startDark() { darkSince = Date.now(); dark = true; }
     function endDark() { if (dark && foreground) closeHome("back"); }
 
@@ -2881,7 +2894,7 @@ FocusScope {
         anchors.fill: parent
         opacity: shell.foreground ? 1 : 0
         // Out of Dark screen only the black fades, not the bar under it.
-        visible: !shell.dark || shell.foreground
+        visible: !shell.dark || (shell.foreground && !shell.saverOn)
         onOpacityChanged: if (opacity === 0) shell.dark = false
         property real lift: shell.foreground ? 0 : shell.px(24)
         transform: Translate { y: panel.lift }
@@ -4895,7 +4908,7 @@ FocusScope {
         z: 1000; color: "#000000"
         visible: opacity > 0; opacity: shell.dark ? (shell.foreground ? 1 : panel.opacity) : 0
         // Only on the way in: a panel opened again starts without it at once.
-        Behavior on opacity { enabled: shell.dark && shell.foreground; NumberAnimation { duration: shell.dur(260) } }
+        Behavior on opacity { enabled: shell.dark && shell.foreground && !shell.saverOn; NumberAnimation { duration: shell.dur(260) } }
         Text {
             id: darkHint
             objectName: "darkHint"
@@ -4903,8 +4916,30 @@ FocusScope {
             text: shell.t("dark_hint"); font.family: shell.fontName; font.pixelSize: shell.pt(24); color: "#8a8a8a"
             opacity: 0
         }
+        Loader {
+            id: race
+            anchors.fill: parent
+            active: shell.saverOn
+            source: active ? "Saver.qml" : ""
+            onLoaded: {
+                var own = {cut_volt: "#7C8798", cut_ice: "#3F63D8", cut_flare: "#A98F7C"}[shell.settings.theme], a = Qt.darker(shell.theme.focus, 1);
+                // The theme's accent, bright enough to be seen as a line on black.
+                item.accent = Qt.hsva(Math.max(0, a.hsvHue), a.hsvSaturation, Math.max(0.9, a.hsvValue), 1);
+                item.second = own || "#7C8798";
+                item.fontName = shell.fontName;
+                item.care = Qt.binding(function() { return shell.settings.oledCare !== false; });
+                item.clock = Qt.binding(function() { return shell.clock; });
+                item.day = Qt.binding(function() { return shell.nowTime.toLocaleDateString(Qt.locale(shell.lang === "pt_br" ? "pt_BR" : shell.lang), "dddd d MMMM"); });
+            }
+        }
+        Timer {
+            property int count: 0
+            interval: 5000; repeat: true; running: shell.saverOn && count < 6
+            onRunningChanged: if (!shell.saverOn) count = 0
+            onTriggered: if (race.item) { count++; shell.saverRate = count + ": " + (race.item.frames/5).toFixed(1) + " a second, " + race.item.late + " late, screen " + Math.round(1/race.item.period) + " Hz"; race.item.frames = 0; race.item.late = 0; }
+        }
         SequentialAnimation {
-            running: shell.dark
+            running: shell.dark && !shell.saverOn
             PropertyAction { target: darkHint; property: "opacity"; value: 1 }
             PauseAnimation { duration: 2500 }
             NumberAnimation { target: darkHint; property: "opacity"; to: 0; duration: shell.dur(600) }
@@ -4913,6 +4948,13 @@ FocusScope {
             anchors.fill: parent; enabled: shell.dark; hoverEnabled: true; cursorShape: Qt.BlankCursor
             acceptedButtons: Qt.AllButtons
             onClicked: if (Date.now() - shell.darkSince > 500) shell.endDark()
+            property point from: Qt.point(-1, -1)
+            onEnabledChanged: from = Qt.point(-1, -1)
+            onPositionChanged: {
+                if (!shell.saverOn) return;
+                if (from.x < 0 || Date.now() - shell.darkSince < 1000) from = Qt.point(mouse.x, mouse.y);
+                else if (Math.abs(mouse.x - from.x) + Math.abs(mouse.y - from.y) > shell.px(40)) shell.endDark();
+            }
             onWheel: wheel.accepted = true
         }
     }

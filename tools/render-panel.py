@@ -134,7 +134,7 @@ def panel(app_dir):
     (app_dir / "WebOS.js").write_text(".pragma library\nvar Key_webOS_Back = 461;\nvar Key_webOS_Yellow = 405;\nvar Key_webOS_Red = 403;\n")
     for name in ("FavouriteStore.qml", "Strings.js", "Themes.js", "About.js"):
         (app_dir / name).write_bytes((ROOT / "ui" / name).read_bytes())
-    for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml"):
+    for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml", "Saver.qml"):
         (app_dir / name).write_bytes((ROOT / "ui" / name).read_bytes())
     shutil.copytree(ROOT / "ui/input-icons", app_dir / "input-icons")
     apps = []
