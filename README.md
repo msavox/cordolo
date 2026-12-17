@@ -42,8 +42,9 @@ way; its documentation, in [docs](docs/README.md), applies here.
   with no video playing. *OLED Care* (*Look*) takes its colours slowly round the
   whole wheel, so every colour of pixel gets its turn. OK takes the wheel: the
   Magic Remote steers by being tilted, OK held is the turbo, with
-  four pieces of music and effects. *Cordolo Race* in *Apps* goes straight
-  to it, with five teams to choose from.
+  four pieces of music and effects. *Cordolo Race* in *Apps* is the
+  whole game: championship, single race, time trial, six circuits, five teams,
+  weapons, players and records.
 - **ScummVM games as apps** (overlay and System HOME): each game in ScummVM's
   list is a tile of its own, with its icon, and opens straight into the game.
 - **Quick panel**: ▲ on the Home row for the screensaver, the sleep timer, the sound output, the

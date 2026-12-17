@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path');
 const { execFileSync } = require('child_process');
 const tracks = require('./tracks');
 const RATE = 44100, STEP = 4725;        // a sixteenth at 140 BPM is a whole number of samples
-const VERSION = 3, STAMP = 'race-sounds.json';
+const VERSION = 4, STAMP = 'race-sounds.json';
 const LOUD = 0.312;                      // the first loop's loudness (RMS), which the others take
 const TAU = 2 * Math.PI;
 let seed = 7;
@@ -179,6 +179,20 @@ const EFFECTS = {
   hit: () => { const f = lowpass(); return hall(shot(0.8, (t) => iron(t, 148, 11) + iron(t - 0.035, 233, 17) * 0.8 + thump(t, 43, 10) * 1.1 + Math.tanh(f(noise(), 900 + 4200 * Math.exp(-t * 16), 0.35) * 2) * Math.exp(-t * 12) * 0.8, 0.6), 0.12, 0.75); },
   // Another ship's wake: air that drops as it goes by.
   pass: () => { const f = lowpass(), g = lowpass(); let p = 0; return shot(0.8, (t, x) => { const near = Math.exp(-Math.pow((t - 0.26) * 6.2, 2)), drop = 1 / (1 + Math.exp((t - 0.28) * 16)); p = (p + (58 + 44 * drop) / RATE) % 1; return (Math.tanh(g(2 * p - 1, 480, 0.5) * 2.2) * 0.7 + f(noise(), 350 + 2700 * drop, 0.4) * 1.3) * near; }, 0.5); },
+  // The lights: a press coming down, dry.
+  count: () => hall(shot(0.5, (t) => iron(t, 196, 22) + thump(t, 58, 14), 0.6), 0.08, 0.62),
+  // A rocket leaving its rail.
+  rocket: () => { const f = lowpass(); return hall(shot(1.2, (t) => iron(t, 240, 30) * 0.7 + Math.tanh(f(noise(), 500 + 5200 * Math.exp(-Math.pow((t - 0.1) * 3.2, 2)), 0.32) * 2.6) * Math.min(1, t * 30) * Math.exp(-t * 3) + thump(t, 70, 9) * 0.6, 0.6), 0.07, 0.65); },
+  // What it does.
+  boom: () => { const f = lowpass(), g = lowpass(); return hall(shot(1.7, (t) => thump(t, 34, 3.6) * 1.5 + Math.tanh(f(noise(), 250 + 5000 * Math.exp(-t * 9), 0.4) * 3) * Math.exp(-t * 4.2) + g(noise(), 140, 0.5) * 3 * Math.exp(-t * 2.4) + iron(t - 0.06, 133, 7) * 0.5, 0.6), 0.2, 0.8); },
+  // Something is after us: a plant's horn, twice.
+  alarm: () => { const f = lowpass(); let p = 0, q = 0; return shot(0.42, (t) => { p = (p + 233 / RATE) % 1; q = (q + 247 / RATE) % 1; return Math.tanh(f((2 * p - 1) + (2 * q - 1), 1500, 0.4) * 1.6) * (t % 0.21 < 0.14 ? Math.min(1, (t % 0.21) * 200) : 0); }, 0.42); },
+  // A clamp taking hold of a weapon.
+  grab: () => hall(shot(0.45, (t) => iron(t, 310, 26) * 0.8 + iron(t - 0.09, 207, 20) + thump(t - 0.09, 66, 18) * 0.7, 0.6), 0.06, 0.5),
+  // The air pushed away all round.
+  wave: () => { const f = lowpass(); return hall(shot(1.3, (t) => thump(t, 30, 3) * 1.6 + f(noise(), 180 + 3400 * Math.exp(-Math.pow((t - 0.18) * 5, 2)), 0.3) * Math.min(1, t * 12) * Math.exp(-t * 3.2) * 1.3, 0.6), 0.12, 0.75); },
+  // A field closing round the hull: two hums that beat.
+  shield: () => { const f = lowpass(); let p = 0, q = 0; return shot(0.95, (t, x) => { p = (p + (82 + 30 * x) / RATE) % 1; q = (q + (85 + 30 * x) / RATE) % 1; return (f((2 * p - 1) + (2 * q - 1), 400 + 1800 * Math.sin(Math.PI * Math.min(1, t * 2.2)), 0.35) + noise() * 0.08) * Math.min(1, t * 25) * Math.exp(-t * 2.2) + iron(t, 176, 18) * 0.4; }, 0.55); },
   // A forge hammer as the line goes by.
   lap: () => hall(shot(1.5, (t) => thump(t, 39, 4.5) * 1.2 + iron(t, 167, 5) + iron(t - 0.21, 251, 8) * 0.7, 0.6), 0.22, 0.66),
   // Three blows ever closer, and the hall ringing.

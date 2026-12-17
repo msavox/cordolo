@@ -86,16 +86,28 @@ for W,H in [(1920,1080),(1280,720)]:
    js('shell.ready=true');root.focusPanel();rp.wait(40);QTest.keyClick(v,U);rp.wait(60)
    ok(js('shell.quickTiles.slice(0,3).map(function(x){return x.title;})')==['Dark screen','Start screensaver','Cordolo Race'])
    for k in range(steps):QTest.keyClick(v,R);rp.wait(20)
-   QTest.keyClick(v,OK);rp.wait(500)
+   QTest.keyClick(v,OK);rp.wait(800)
    ok(js('[shell.saverOn,shell.racing,shell.raceNow]')==[True,False,racing],js('[shell.page,shell.selected,shell.saverOn,shell.racing]'))
    if racing:
-    # The name is in the heading; the team first, and OK keeps it and starts; up and down turn the music.
+    # The game, with keys alone: a name the first time, then a single race from its menu.
     ok(js('shell.quickTiles[2].image')=='race.png')
-    QTest.keyClick(v,L);QTest.keyClick(v,L);rp.wait(400);ok(not js('shell.racing') and js('shell.saverOn'))
-    ok(root.findChild(QObject,'helpCard').property('visible'))
-    QTest.keyClick(v,U);QTest.keyClick(v,D);ok(js('[shell.raceTrack,shell.racing,shell.saverOn]')==['volt',False,True])
-    QTest.keyClick(v,OK);rp.wait(60);ok(js('shell.racing') and js('shell.settings.raceShip')==3,js('shell.settings.raceShip'))
-    ok(js('shell.raceTrack')=='volt');QTest.keyClick(v,D);ok(js('[shell.raceTrack,shell.settings.raceMusic]')==['piston','piston']);QTest.keyClick(v,U);QTest.keyClick(v,U);ok(js('shell.raceTrack')=='afterburn' and js('shell.racing'))
+    m=lambda code:js('(function(m,g){return '+code+';})(shell.gameMenu,shell.gameMenu&&shell.gameMenu.game)')
+    def press(*keys):
+     for k in keys:QTest.keyClick(v,k);rp.wait(30)
+    ok(m('[m.page,m.at,g.menuOn]')==['name',0,True]);press(OK,R,OK,D,D,D,*[R]*7,OK)
+    ok(m('[m.page,m.me.name]')==['main','AB'] and js('shell.settings.raceBook.players[0].name')=='AB',m('[m.page,m.typed,m.at]'))
+    press(D,OK);ok(m('m.page')=='circuits');press(D,D,R);ok(m('[m.lines[m.at].id,g.course.id]')==['vesuvio-r']*2,m('[m.lines[m.at].id,g.course.id]'))
+    press(OK,D,OK);ok(m('[m.page,g.choosing,m.book.level]')==['team',True,1]);rp.wait(400);ok(root.findChild(QObject,'helpCard').property('visible') and root.findChild(QObject,'teamCard').property('visible'))
+    press(L,L,U,D);ok(js('[shell.raceTrack,shell.racing,shell.saverOn]')==['volt',False,True])
+    press(OK);ok(js('shell.racing') and m('[g.mode,g.ship,g.laps,m.me.ship]')==['race',3,4,3] and m('g.lights')>0,m('[g.mode,g.ship,g.laps,g.lights]'))
+    press(D);ok(js('[shell.raceTrack,shell.settings.raceMusic]')==['piston','piston']);press(U,U);ok(js('shell.raceTrack')=='afterburn')
+    # A weapon: a short OK uses it; BACK is the pause, and goes back to the race.
+    m('[g.goAt=g.lapStart=g.now-9,g.held=4]');press(OK);ok(m('g.held===0 && g.shieldTill>g.now'))
+    press(BACK);ok(m('[g.paused,m.page,m.open]')==[True,'pause',True] and js('shell.saverOn'));press(BACK);ok(m('[g.paused,m.open,g.playing]')==[False,False,True] and js('shell.saverOn'))
+    # The line: arrival, records, and the same race again.
+    m('[g.lapNo=3,g.lapTimes=[31,30,32],g.prog=4*g.course.lap-1,g.speed=200]');rp.wait(300)
+    ok(m('[m.page,g.playing,m.result.rows.length]')==['result',False,5] and js('shell.settings.raceBook.records["vesuvio-r"].lap[0].name')=='AB',m('[m.page,g.playing]'))
+    press(OK);ok(m('m.page')=='result','a key meant for the race');rp.wait(1300);press(D,OK);ok(m('m.page')=='main');press(BACK);rp.wait(200);ok(js('shell.darkNote').startswith('race menu'),js('shell.darkNote'))
    js('shell.dark=false');rp.wait(60)
   v.close()
 print('ok',count)

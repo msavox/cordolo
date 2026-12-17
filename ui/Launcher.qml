@@ -7,6 +7,7 @@ import "Strings.js" as Strings
 import "Themes.js" as Themes
 import "About.js" as About
 import "DeviceIcons.js" as DeviceIcons
+import "Race.js" as Race
 
 FocusScope {
     id: shell
@@ -1081,6 +1082,8 @@ FocusScope {
             raceBest: typeof s.raceBest === "number" && s.raceBest > 0 ? s.raceBest : 0,
             // The race's ship, by its team's number (Saver.qml).
             raceShip: [0, 1, 2, 3, 4].indexOf(s.raceShip) >= 0 ? s.raceShip : 0,
+            // The race's players, their cups and the records (Race.js).
+            raceBook: Race.valid(s.raceBook),
             // The race's music: one piece, another at each start, or none.
             raceMusic: raceTracks.concat(["mix", "off"]).indexOf(s.raceMusic) >= 0 ? s.raceMusic : "volt",
             // The shade and the glow behind the row; no key keeps them.
@@ -2861,11 +2864,10 @@ FocusScope {
     property bool covered: false
     // How it runs, for the panel log: frames a second, over its first half minute.
     property string saverRate: ""
-    // now: the choice of a ship, then the wheel, for the race opened by its name.
+    // now: the race's menu, for the race opened by its name.
     property bool raceNow: false
     function startSaver(now) {
         pickRaceTrack(); raceNow = now === true; saverOn = true; startDark();
-        if (raceNow && race.item) race.item.choose();
     }
     // The TV tells apps of its pointer coming and going as if a key had been
     // pressed, also when the remote only trembles on a table. Nobody pressed
@@ -2878,14 +2880,17 @@ FocusScope {
     // left and right steer where the remote has no sensors. True for a key the
     // race keeps; any other ends the screensaver.
     readonly property bool racing: race.item !== null && race.item.playing
+    readonly property bool raceOpen: race.item !== null && race.item.engaged    // its menus too
+    readonly property var gameMenu: raceMenus.item
+    readonly property bool raceMenu: gameMenu !== null && gameMenu.open
     // The helper turns the remote's sensors on (the race asks) and off, and
     // quiets the picture's own sound meanwhile; it says where the race's are.
     property string raceSounds: ""
-    onRacingChanged: {
-        if (typeof shell.http !== "function") return;
-        if (racing) shell.http("/race?on", function(r) { raceSounds = r.sounds ? "file://" + r.sounds : ""; });
-        else { shell.http("/tilt?off"); shell.http("/race?off"); }
-    }
+    onRacingChanged: if (!racing && typeof shell.http === "function") shell.http("/tilt?off")
+    onRaceOpenChanged: { if (raceOpen) askSounds(); else if (typeof shell.http === "function") shell.http("/race?off"); }
+    function askSounds() { if (typeof shell.http === "function") shell.http("/race?on", function(r) { raceSounds = r.sounds ? "file://" + r.sounds : ""; }); }
+    // The helper gives the picture its sound back unless asked again.
+    Timer { interval: 50000; repeat: true; running: shell.raceOpen; onTriggered: shell.askSounds() }
     // Its pieces of music, as the helper names the files (sounds.js, tracks.js).
     readonly property var raceTracks: ["volt", "piston", "hyperion", "afterburn"]
     property string raceTrack: "volt"
@@ -2904,6 +2909,14 @@ FocusScope {
     function raceKey(key, down) {
         if (!saverOn || !race.item) return false;
         var side = key === Qt.Key_Left ? -1 : key === Qt.Key_Right ? 1 : 0;
+        // The game: its menu has every key; in a race BACK is the pause. BACK counts
+        // when let go, or what it leads to would get the rest of it.
+        if (raceMenu) {
+            if (isBack(key)) { if (!down) raceMenus.item.key(0, 0, false, true); }
+            else if (down && Date.now() - darkSince > 500) raceMenus.item.key(key === Qt.Key_Up ? -1 : key === Qt.Key_Down ? 1 : 0, side, isOk(key), false);
+            return side !== 0 || isOk(key) || isBack(key) || key === Qt.Key_Up || key === Qt.Key_Down;
+        }
+        if (racing && race.item.mode !== "" && isBack(key)) { if (!down) race.item.pause(); return true; }
         if (isOk(key)) { if (!down || racing || Date.now() - darkSince > 500) race.item.press(down); return true; }
         // The teams: left and right, then OK; the music: up and down. Any other key leaves, as ever.
         if (race.item.choosing && side !== 0) { if (down) race.item.turnShip(side); return true; }
@@ -5019,19 +5032,37 @@ FocusScope {
                 item.track = Qt.binding(function() { return shell.raceTrack; });
                 item.playHint = shell.t("race_play"); 
                 item.controls = Qt.binding(function() {
-                    return [[shell.t("race_key_tilt") + " / \u25c0 \u25b6", shell.t("race_do_steer")], [shell.t("race_key_hold"), "Turbo"],
+                    var armed = item && (item.menuOn || item.mode === "race"), game = item && (item.menuOn || item.mode !== "");
+                    return [[shell.t("race_key_tilt") + " / \u25c0 \u25b6", shell.t("race_do_steer")], [shell.t("race_key_hold"), "Turbo"]].concat(armed ? [["OK", Race.word("fire", shell.lang)]] : [], [
                             ["\u25b2 \u25bc", shell.t("race_do_music") + ": " + (shell.raceTrack === "off" ? shell.t("val_off") : shell.raceTrackName(shell.raceTrack))],
-                            [shell.t("race_key_back"), shell.t("race_do_leave")]];
+                            [shell.t("race_key_back"), game ? Race.word("pause", shell.lang) : shell.t("race_do_leave")]]);
                 });
                 item.ship = shell.settings.raceShip;
                 item.barNames = [shell.t("race_speed"), shell.t("race_grip"), "Turbo", shell.t("race_armour")]; item.chooseHint = shell.t("race_choose");
                 item.chosen.connect(function(n) { setSetting("raceShip", n); });
                 item.best = shell.settings.raceBest;
                 item.lapped.connect(function(s) { if (!(item.best > 0) || s < item.best) { item.best = s; setSetting("raceBest", Math.round(s*100)/100); } });
-                if (shell.raceNow) item.choose();
                 item.care = Qt.binding(function() { return shell.settings.oledCare !== false; });
                 item.clock = Qt.binding(function() { return shell.clock; });
                 item.day = Qt.binding(function() { return shell.nowTime.toLocaleDateString(Qt.locale(shell.lang === "pt_br" ? "pt_BR" : shell.lang), "dddd d MMMM"); });
+            }
+        }
+        // The game's menus and instruments, over the race.
+        Loader {
+            id: raceMenus
+            anchors.fill: parent
+            active: shell.saverOn && shell.raceNow && race.item !== null
+            source: active ? "RaceMenu.qml" : ""
+            onLoaded: {
+                item.lang = Qt.binding(function() { return shell.lang; });
+                item.musicName = Qt.binding(function() { return shell.raceTrack === "off" ? shell.t("val_off") : shell.raceTrackName(shell.raceTrack); });
+                item.book = shell.settings.raceBook;
+                item.kept.connect(function(b) { setSetting("raceBook", b); });
+                item.music.connect(function(step) { turnRaceTrack(step); });
+                item.raced.connect(function(piece) { if (shell.settings.raceMusic === "mix") shell.raceTrack = piece; });
+                item.quitted.connect(function() { endDark("race menu"); });
+                item.game = race.item;
+                item.start();
             }
         }
         Timer {
@@ -5054,7 +5085,7 @@ FocusScope {
             onPressed: if (shell.saverOn) shell.raceKey(Qt.Key_Return, true)
             onReleased: if (shell.saverOn) shell.raceKey(Qt.Key_Return, false)
             onCanceled: if (shell.saverOn) shell.raceKey(Qt.Key_Return, false)
-            onWheel: wheel.accepted = true
+            onWheel: { wheel.accepted = true; if (shell.raceMenu && wheel.angleDelta.y !== 0) raceMenus.item.key(wheel.angleDelta.y > 0 ? -1 : 1, 0, false, false); }
         }
     }
 }

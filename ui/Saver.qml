@@ -6,11 +6,15 @@
 // 14400 units, so no position grows until it loses precision.
 // The shaders are plain GLSL ES 2 for Qt 5 and draw straight in clip space.
 import QtQuick 2.6
+import "Race.js" as Race
 
 Item {
     id: saver
     property bool running: true
     property color accent: "#FFD600"
+    // What is written over the race: the theme's colour in the game, whose circuits
+    // have their own; on the screensaver it goes round with the rest.
+    readonly property color ink: mode !== "" || menuOn ? accent : Qt.rgba(acc.x, acc.y, acc.z, 1)
     property color second: "#7C8798"
     property bool care: true            // OLED care: the colours go round the wheel
     property real detail: 1             // the scene's size against the screen's
@@ -43,7 +47,7 @@ Item {
     // the first seconds of a race, and again when nothing has been done for a while.
     property var controls: []
     property real helpUntil: 0
-    readonly property bool helping: controls.length > 0 && (choosing || playing && (now < helpUntil || now - busyAt > 7))
+    readonly property bool helping: controls.length > 0 && (choosing || playing && !paused && (now < helpUntil || now - busyAt > 7))
     signal lapped(real seconds)
     property string sounds: ""          // the folder of the race's sounds; none: silent
     property string track: "volt"       // its music, or "off"
@@ -58,18 +62,19 @@ Item {
     // Only at the wheel, and a moment longer to fade out.
     Loader {
         id: voice
-        active: saver.sounds !== "" && (saver.playing || fading.running)
+        active: saver.sounds !== "" && (saver.engaged || fading.running)
         source: active ? "RaceSound.qml" : ""
         onLoaded: {
             item.folder = saver.sounds;
             item.track = Qt.binding(function() { return saver.track; });
-            item.on = Qt.binding(function() { return saver.playing; });
+            item.on = Qt.binding(function() { return saver.engaged; });
+            item.driving = Qt.binding(function() { return saver.playing && !saver.paused; });
             item.speed = Qt.binding(function() { return Math.min(1, saver.shownSpeed/1400); });
             item.push = Qt.binding(function() { return Math.round(saver.boost*8)/8; });
         }
     }
     Timer { id: fading; interval: 900 }
-    onPlayingChanged: if (!playing) fading.restart()
+    onEngagedChanged: if (!engaged) fading.restart()
     // The teams: each a hull of its own, by its number in the shader, and a way
     // to drive. The bars show out of five what the numbers do: top speed, how
     // hard it turns (and how little a bend moves it), the turbo, and what a
@@ -85,6 +90,154 @@ Item {
     readonly property var craft: teams[ship] || teams[0]
     property bool choosing: false       // the teams one after the other, before the race
     property real choseAt: 0
+
+    // --- The game: what the menu (RaceMenu.qml) starts -----------------------
+    // mode "race" has a start, laps, rivals with a pace of their own and weapons;
+    // "trial" the same road alone; "" is the screensaver's endless race.
+    property string mode: ""
+    property bool paused: false
+    property bool menuOn: false
+    readonly property bool engaged: playing || menuOn
+    property int laps: 1
+    property int lapNo: 0
+    property var level: Race.levels[0]
+    property real prog: 0               // driven since the line; the grid is before it
+    property real goAt: 0               // when the lights go out
+    property int lights: 0              // 3, 2, 1, then 0
+    property var lapTimes: []
+    property var pace: [0, 0, 0, 0, 0]
+    property var rs: [0, 0, 0, 0, 0]    // the rivals' speed
+    property var ends: [0, 0, 0, 0, 0]  // when each came in, 0: not yet
+    signal raceOver(var order, real time, var lapTimes, var all)
+    signal pausing()
+    function startRace(circuit, kind, hard) {
+        var i, p = [0, 1, 2, 3];
+        for (i=3; i>0; i--) { var j = Math.floor(Math.random()*(i + 1)), k = p[i]; p[i] = p[j]; p[j] = k; }
+        course = circuit; laps = kind === "trial" ? 3 : circuit.laps; level = hard; mode = kind;
+        choosing = false; menuOn = false; paused = false; playing = true; pressed = false; turbo = false; arrows = 0;
+        energy = 1; kick = 0; hit = 0; boost = 0; speed = 0; ownV = 0; yaw = 0; lean = 0; spin = 0; wide = 1.5; offX = 0; offSpeed = 0;
+        prog = kind === "trial" ? -12 : -60; lapNo = 0; lapTimes = []; driven = 0; lastLap = 0;
+        pos = world + prog; goAt = now + 3.6; lapStart = goAt; lights = 4; helpUntil = goAt + 5; busyAt = goAt + 4;
+        ownX = kind === "trial" ? 0 : 4; camX = ownX;
+        gaps = kind === "trial" ? [0, 9000, 9000, 9000, 9000] : [0, 12, 24, 36, 48];
+        pace = [0].concat(p.map(function(v) { return hard.pace - v*hard.spread + Math.random()*4; }));
+        rs = [0, 0, 0, 0, 0]; ends = [0, 0, 0, 0, 0]; place1 = kind === "trial" ? 1 : 5;
+        bolts = []; held = 0; shieldTill = 0; stunned = [0, 0, 0, 0, 0]; cool = [0, 1, 2, 3, 4].map(function() { return 9 + Math.random()*hard.arms; });
+        zero = null; settling = 0; lapText = minutes(0); shotKey = ""; listen();
+    }
+    function pause() { if (playing && mode !== "" && !paused) { paused = true; pressed = false; turbo = false; arrows = 0; pausing(); } }
+    function resume() { if (paused) { paused = false; menuOn = false; zero = null; settling = 0; busyAt = now; } }
+    function leaveRace() { if (playing) rest(); paused = false; mode = ""; bolts = []; course = home; }
+    function finish() {
+        var time = now - goAt, total = laps*course.lap, at = [], order = [0, 1, 2, 3, 4], times = lapTimes;
+        ends[0] = now;
+        for (var i=0; i<5; i++) at.push(ends[i] > 0 ? ends[i] : now + 1 + Math.max(0, total - prog - gaps[i])/Math.max(150, pace[i]));
+        order.sort(function(a, b) { return at[a] - at[b]; });
+        var alone = mode === "trial";
+        menuOn = true; bolts = []; gaps = [0, 15, -13, 30, 48]; rest(); mode = "";
+        raceOver(alone ? [0] : order, time, times, at.map(function(t) { return t - goAt; }));
+    }
+
+    // --- Weapons ------------------------------------------------------------
+    // A plate on the road gives one, by place; a short OK uses it. bolts is what
+    // is under way: at is where along the race, as prog.
+    property int held: 0                // Race.weapons, from 1; 0: none
+    property var bolts: []
+    property var cool: [0, 0, 0, 0, 0]  // seconds until a rival uses one
+    property var stunned: [0, 0, 0, 0, 0]
+    property real shieldTill: 0
+    property real spin: 0
+    property bool aimed: false          // something is after us
+    property real alarmAt: 0
+    property bool pressed: false
+    property real pressAt: 0
+    function where(i) { return i === 0 ? prog : prog + gaps[i]; }
+    function across(i) { return i === 0 ? ownX : rival(i, now); }
+    function nextAhead(i, reach) {
+        var best = -1, at = where(i), far = reach;
+        for (var k=0; k<5; k++) { var d = where(k) - at; if (k !== i && d > 4 && d < far) { far = d; best = k; } }
+        return best;
+    }
+    function launch(kind, by) {
+        var at = where(by), x = across(by), v = by === 0 ? speed : rs[by];
+        if (bolts.length > 7) bolts.shift();
+        if (kind === "missile") { bolts.push({kind: kind, at: at + 5, x: x, v: Math.max(380, v + 160), by: by, to: nextAhead(by, 340), born: now}); near(by, "rocket"); }
+        else if (kind === "mine") { bolts.push({kind: kind, at: at - 7, x: x, v: 0, by: by, to: -1, born: now}); near(by, "grab"); }
+        else if (kind === "wave") { bolts.push({kind: kind, at: at, x: x, v: v, by: by, to: -1, born: now, done: [by]}); near(by, "wave"); }
+    }
+    function near(i, name) { if (i === 0 || Math.abs(gaps[i]) < 130) say(name); }
+    function fire() {
+        var kind = Race.weapons[held - 1];
+        if (!kind || now < goAt) return;
+        held = 0;
+        if (kind === "shield") { shieldTill = now + 6; say("shield"); }
+        else if (kind === "boost") { energy = 1; kick = 2.2; say("turbo"); }
+        else launch(kind, 0);
+    }
+    function strike(i, hard) {
+        if (i === 0 && now < shieldTill) { shieldTill = now + 0.35; say("shield"); return; }
+        bolts.push({kind: "boom", at: where(i), x: across(i), v: i === 0 ? speed*0.4 : rs[i]*0.4, by: i, to: -1, born: now});
+        near(i, "boom");
+        if (i === 0) { var f = Math.sqrt(craft.frail); speed *= Math.max(0.2, 1 - 0.62*hard*f); spin = hard*f; hit = 1.6; kick = 0; hurtAt = -10; hurt(); }
+        else { rs[i] *= 1 - 0.65*hard; stunned[i] = now + 1.2*hard; }
+    }
+    function fight(dt) {
+        var i, k, b, keep = [], after = false;
+        for (i=0; i<bolts.length; i++) {
+            b = bolts[i]; var age = now - b.born, live = true, was = b.at;
+            b.at += b.v*dt;
+            if (b.kind === "missile") {
+                if (b.to >= 0) {
+                    var x = across(b.to), gone = b.at - where(b.to);
+                    b.x += Math.max(-14*dt, Math.min(14*dt, x - b.x));
+                    if (b.to === 0) after = true;
+                    if (gone > -1.5) { if (Math.abs(b.x - x) < 2.5) { strike(b.to, 1); live = false; } else { b.to = -1; b.born = now - 5; } }
+                }
+                if (age > 6.5 || Math.abs(b.x) > side + 3) live = false;
+            } else if (b.kind === "mine") {
+                for (k=0; k<5 && live; k++) if (!(k === b.by && age < 1.5) && Math.abs(b.at - where(k)) < 3.5 && Math.abs(b.x - across(k)) < 2.6) { strike(k, 0.85); live = false; }
+                if (age > 45) live = false;
+            } else if (b.kind === "wave") {
+                for (k=0; k<5; k++) if (b.done.indexOf(k) < 0 && Math.abs(where(k) - b.at) < age*170) { b.done.push(k); strike(k, 0.6); }
+                if (age > 0.8) live = false;
+            } else if (age > 0.7) live = false;
+            if (live) keep.push(b);
+        }
+        // What strike() and the rivals added meanwhile is at the end of the list.
+        for (; i<bolts.length; i++) keep.push(bolts[i]);
+        bolts = keep.slice(-8); aimed = after;
+        if (after && now - alarmAt > 0.55) { alarmAt = now; say("alarm"); }
+        for (i=1; i<5; i++) {
+            cool[i] -= dt;
+            if (cool[i] > 0 || ends[i] > 0 || now < stunned[i]) continue;
+            cool[i] = level.arms*(0.7 + 0.6*Math.random());
+            var target = nextAhead(i, 300);
+            if (target >= 0 && Math.random() < 0.6) launch("missile", i);
+            else if (gaps[i] > 8 && gaps[i] < 160) launch("mine", i);
+            else if (Math.abs(gaps[i]) < 60 && Math.random() < 0.4) launch("wave", i);
+        }
+        spin = Math.max(0, spin - dt*1.1);
+        // The plates: every third run, across from the arrows (as the road's shader).
+        var row = pos/4, run = Math.floor(row/36) % 100, z = row % 36;
+        if (held === 0 && run % 3 === 1 && z > 19.5 && z < 26.5 && Math.abs(ownX/(9.5*wide) - ((run*3) % 5 - 2)*0.25) < 0.21) { held = Race.draw(place1, Math.random()); say("grab"); }
+    }
+    // What the shader draws of them: eight balls of wire, each [across, ahead,
+    // half width, half height] and [half length, height, colour, strength].
+    property var orbs: []
+    function orbsNow() {
+        var out = [], i;
+        if (mode === "race") for (i=0; i<bolts.length; i++) {
+            var b = bolts[i], d = b.at - prog, age = now - b.born;
+            if (d > 500 || d < -40) continue;
+            if (b.kind === "missile") out.push([b.x, d, 0.5, 0.5, 2.6, 1.6, 1, 1.2]);
+            else if (b.kind === "mine") out.push([b.x, d, 1.2 + 0.2*Math.sin(now*9), 1.2 + 0.2*Math.sin(now*9), 1.2, 1.5, 2, 1.1]);
+            else if (b.kind === "wave") out.push([b.x*0.4, d, Math.min(13, 4 + age*60), 1.2, 4 + age*170, 1.2, 0, 1.3*(1 - age/0.8)]);
+            else out.push([b.x, d, 1.5 + age*12, 1 + age*8, 1.5 + age*12, 1.8, 2, 1.5*(1 - age/0.7)]);
+        }
+        if (now < shieldTill) out.push([ownX, 0.5, 3.8, 2.1, 6.3, 1.7, 1, (shieldTill - now < 1 ? 0.2 + 0.3*Math.abs(Math.sin(now*14)) : 0.45)]);
+        return out.slice(-8);
+    }
+    function orb(i, half) { var o = orbs[i]; return !o ? Qt.vector4d(0, 0, 0, 0) : half ? Qt.vector4d(o[4], o[5], o[6], o[7]) : Qt.vector4d(o[0], o[1], o[2], o[3]); }
     property var barNames: ["", "", "", ""]
     property string chooseHint: ""
     signal chosen(int ship)
@@ -118,18 +271,26 @@ Item {
     property real busyTilt: 0
     property int place1: 1
     property string lapText: ""
-    onRunningChanged: if (!running) { choosing = false; if (playing) rest(); }
+    onRunningChanged: if (!running) { choosing = false; menuOn = false; if (playing) rest(); paused = false; }
     function press(down) {
-        if (playing) { turbo = down; busyAt = now; }
+        if (playing) {
+            busyAt = now;
+            // A short press uses the weapon, a held one is the turbo.
+            if (!down && pressed && held > 0 && now - pressAt < 0.28) fire();
+            if (down && !pressed) pressAt = now;
+            pressed = down;
+            if (!down || held === 0) turbo = down;
+        }
         else if (down) { if (choosing) chosen(ship); play(); }
     }
     function play() {
+        mode = ""; course = home; menuOn = false; paused = false; pressed = false; spin = 0;
         choosing = false; playing = true; turbo = false; arrows = 0; energy = 1; kick = 0; hit = 0; zero = null; settling = 0;
         helpUntil = now + 10; ownV = 0; lean = 0; camX = ownX; driven = 0; lapStart = now; busyAt = now; busyTilt = tilt;
         listen();
     }
     function rest() {
-        playing = false; turbo = false;
+        playing = false; turbo = false; pressed = false; spin = 0;
         offX = ownX - lane(0, now); offSpeed = speed - cruise();
         var off = [0];
         for (var i=1; i<5; i++) off.push(gaps[i] - ahead(i, now));
@@ -175,12 +336,22 @@ Item {
     // The arrows on the road lie to one side or the other once it is wide: the
     // same sum as the road's shader.
     function padAt(run) { return ((run*7) % 5 - 2)*0.25*(wide - 1)*2; }
-    function rival(i, t) { return lane(i, t)*wide; }
+    function rival(i, t) {
+        var x = lane(i, t)*wide, m = mode === "" ? 1 : Math.max(0, Math.min(1, (t - goAt)/4));
+        return m >= 1 ? x : x*m + (i % 2 ? -4 : 4)*(1 - m);       // from its place on the grid
+    }
     function drive(dt) {
-        var i, l, w = wheel(), pace = speed/200;
+        var i, l, racing = mode !== "", w = wheel(), fast = speed/200;
+        if (pressed && !turbo && now - pressAt > 0.22) turbo = true;
+        if (racing) {
+            var left = Math.ceil(goAt - now);
+            if (lights !== Math.max(0, left) && left < 4) { lights = Math.max(0, left); say(left > 0 ? "count" : "start"); }
+            if (now < goAt) { speed = 0; ownV = 0; lean += (w - lean)*Math.min(1, dt*9); yaw += (lean*0.3 - yaw)*Math.min(1, dt*10); return; }
+            fight(dt);
+        }
         // The ship has weight: the wheel pushes it, it slides on when let go, and
         // has to be caught. A bend throws it outward, the more the faster.
-        ownV += (w*155*craft.turn - wave(cx, pos, 2)*6400*pace*pace*craft.slide - ownV*4)*dt;
+        ownV += (w*155*craft.turn*(1 - Math.min(0.7, spin))*Math.min(1, speed/60) - wave(cx, pos, 2)*6400*fast*fast*craft.slide - ownV*4)*dt;
         ownX += ownV*dt;
         hit = Math.max(0, hit - dt*3);
         if (Math.abs(ownX) > side) {
@@ -189,7 +360,7 @@ Item {
             speed -= 70*craft.frail*dt; hit = Math.max(hit, 0.35);
         }
         lean += (w - lean)*Math.min(1, dt*9);
-        yaw += (Math.max(-0.5, Math.min(0.5, lean*0.3 + ownV*0.0075)) - yaw)*Math.min(1, dt*10);
+        yaw += (Math.max(-0.5, Math.min(0.5, lean*0.3 + ownV*0.0075)) + spin*0.9*Math.sin(now*17) - yaw)*Math.min(1, dt*10);
         var row = pos/4, over = row % 36 < 10 && Math.abs(ownX/(9.5*wide) - padAt(Math.floor(row/36))) < 0.34 - 0.08*(wide - 1)*2;
         if (over) { kick = 1; if (!padOn) say("pad"); }
         padOn = over;
@@ -197,21 +368,41 @@ Item {
         var burning = turbo && energy > 0;
         energy = Math.max(0, Math.min(1, energy + (burning ? -0.4/craft.burn : 0.11)*dt));
         boost += (Math.max(burning ? 1 : 0, Math.min(1, kick*1.4)) - boost)*Math.min(1, dt*5);
-        speed = Math.max(70, speed + (196*craft.top + 90*craft.burn*boost - 24*w*w - speed)*dt*1.3);   // a hard turn costs speed
-        var g = gaps.slice(0), ahead1 = 1;
+        speed = Math.max(racing ? 12 : 70, speed + (196*craft.top + 90*craft.burn*boost - 24*w*w - speed)*dt*1.3);   // a hard turn costs speed
+        var g = gaps.slice(0), ahead1 = 1, total = laps*course.lap;
+        if (racing) prog += speed*dt;
         for (i=1; i<5; i++) {
             // Each has its own pace; far away ones wait, or catch up.
-            g[i] += (224 + 4*i + 12*Math.sin(now*0.31 + i*2) - Math.max(-48, Math.min(40, g[i]*0.3)) - speed)*dt;
+            if (mode === "trial") continue;
+            if (racing) {
+                // Its own race: a pace, good and bad moments, and only a little
+                // more for those behind.
+                var goal = pace[i] + 9*Math.sin(now*0.31 + i*2) + (g[i] > 0 ? 24 : 0)*Math.max(0, Math.sin(now*0.23 + i*1.9) - 0.8)*3 - Math.max(-7, Math.min(9, g[i]*0.02));
+                if (now > stunned[i]) rs[i] += (goal - rs[i])*dt*1.1;
+                g[i] += (rs[i] - speed)*dt;
+                if (ends[i] === 0 && prog + g[i] >= total) ends[i] = now;
+            } else g[i] += (224 + 4*i + 12*Math.sin(now*0.31 + i*2) - Math.max(-48, Math.min(40, g[i]*0.3)) - speed)*dt;
             l = rival(i, now) - ownX;
-            if (Math.abs(g[i]) < 6.5 && Math.abs(l) < 3.1) {
+            if (Math.abs(g[i]) < 6.5 && Math.abs(l) < 3.1 && now > goAt + 1.5) {
                 ownV += (l > 0 ? -1 : 1)*70*dt; g[i] += (g[i] < 0 ? -8 : 8)*dt; speed -= 45*craft.frail*dt; hit = Math.max(hit, 0.5); knock(); hurt();
             }
             if (g[i] > 0) ahead1++;
         }
         gaps = g; if (place1 !== ahead1) { if (ahead1 < place1) say("pass"); place1 = ahead1; }
-        driven += speed*dt;
-        if (driven >= world) { driven -= world; lastLap = now - lapStart; lapStart = now; say(best > 0 && lastLap < best ? "record" : "lap"); lapped(lastLap); }
-        if (now - busyAt > 20) rest();
+        if (racing) {
+            if (prog >= (lapNo + 1)*course.lap) {
+                lastLap = now - lapStart; lapStart = now; lapNo++; lapTimes = lapTimes.concat([lastLap]);
+                var quickest = best > 0 && lastLap < best;
+                if (quickest) best = lastLap;
+                say(lapNo >= laps || quickest ? "record" : "lap");
+                if (lapNo >= laps) { finish(); return; }
+                tell(minutes(lastLap) + (quickest ? "  \u2605" : ""));
+            }
+        } else {
+            driven += speed*dt;
+            if (driven >= world) { driven -= world; lastLap = now - lapStart; lapStart = now; say(best > 0 && lastLap < best ? "record" : "lap"); lapped(lastLap); }
+        }
+        if (now - busyAt > 20) { if (racing) pause(); else rest(); }
     }
     function minutes(s) { var m = Math.floor(s/60), r = s - m*60; return m + ":" + (r < 10 ? "0" : "") + r.toFixed(1); }
 
@@ -239,8 +430,16 @@ Item {
     property real sideAt: 0
     property real sideX: 1
     property int corner: Math.floor(now/20) % 4
-    readonly property var cx: [[40, 29], [9, 63]]
-    readonly property var cy: [[13, 34], [4.5, 76]]
+    // The course: the screensaver's own, or a circuit of Race.js.
+    readonly property var home: ({id: "", x: [40, 29, 9, 63], y: [13, 34, 4.5, 76], lap: world, laps: 1, tunnel: 200, gate: 18, ground: 1, city: 1, hue: -1})
+    property var course: home
+    onCourseChanged: { hueAt = 0; colours(); }
+    readonly property var cx: [[course.x[0], course.x[1]], [course.x[2], course.x[3]]]
+    readonly property var cy: [[course.y[0], course.y[1]], [course.y[2], course.y[3]]]
+    readonly property vector4d tx: Qt.vector4d(cx[0][0], cx[0][1]*fp, cx[1][0], cx[1][1]*fp)
+    readonly property vector4d ty: Qt.vector4d(cy[0][0], cy[0][1]*fp, cy[1][0], cy[1][1]*fp)
+    readonly property vector4d sty: Qt.vector4d(course.tunnel, course.gate, course.ground, course.city)
+    readonly property vector4d rul: Qt.vector4d(mode !== "" ? course.lap/4 : 0, mode === "race" ? 1 : 0, 0, 0)
     readonly property var shots: [["chase", 8], ["side", 2.4], ["nose", 6], ["side", 2.2], ["back", 4.5], ["chase", 7], ["side", 2.4], ["side", 2.2]]
     readonly property real fp: 2*Math.PI/world
 
@@ -271,8 +470,9 @@ Item {
                             f.x*a, f.y*a, f.z*a, -f.dotProduct(eye)*a + b, f.x, f.y, f.z, -f.dotProduct(eye));
     }
     function advance(dt) {
+        if (paused) return;
         now += dt;
-        if (choosing && now - choseAt > 60) choosing = false;
+        if (choosing && !menuOn && now - choseAt > 60) choosing = false;
         if (playing) drive(dt);
         else {
             var i, g = [0], fade = Math.exp(-dt*0.8), off = offGaps;
@@ -284,7 +484,7 @@ Item {
             ownV = (lane(0, now + 0.05) - lane(0, now))/0.05 - offX*0.8;
             ownX = Math.max(-side, Math.min(side, lane(0, now) + offX));
         }
-        pos = (pos + speed*dt) % world;
+        pos = playing && mode !== "" ? (world*4 + prog) % world : (pos + speed*dt) % world;
         wide = Math.max(1, Math.min(1.5, wide + (playing ? 0.5 : -0.2)*dt));
         drift = Math.max(0, Math.min(1, drift + (care ? dt : -dt)/3));
         if (care) hueAt += dt;
@@ -292,9 +492,10 @@ Item {
     function cruise() { return (165 + 75*boost + 12*Math.sin(now*1.3))*1.15; }
     function hueColor(h, s, v) { var c = Qt.hsva(h - Math.floor(h), s, v, 1); return Qt.vector3d(c.r, c.g, c.b); }
     function colours() {
-        var a = Qt.vector3d(accent.r, accent.g, accent.b), b = Qt.vector3d(second.r, second.g, second.b);
+        var tone = course.hue >= 0 ? Qt.hsva(course.hue, 1, 1, 1) : accent;
+        var a = Qt.vector3d(tone.r, tone.g, tone.b), b = Qt.vector3d(second.r, second.g, second.b);
         if (drift > 0) {
-            var h = (Math.max(0, accent.hsvHue) + hueAt/lap) % 1, m = drift*drift*(3 - 2*drift);
+            var h = (Math.max(0, tone.hsvHue) + hueAt/lap) % 1, m = drift*drift*(3 - 2*drift);
             // Pure blue is hard to see: a little lighter there.
             var blue = Math.max(0, 1 - Math.abs(h - 2/3)*7)*0.2;
             a = a.times(1 - m).plus(hueColor(h, 1 - blue, 1).times(m));
@@ -333,16 +534,18 @@ Item {
         vp = view(eye, look, roll, fov);
         packA = Qt.vector4d(pos, cam, way, now % 1000);
         packB = Qt.vector4d(0.6 + boost, scene.height/1080, across, wide);
+        orbs = orbsNow();
         var list = [];
-        for (i=0; i<5; i++) list.push([way*gaps[i], i]);
+        for (i=0; i<5; i++) list.push([way*seen(i), i]);
         list.sort(function(a, b) { return b[0] - a[0]; });
         s0 = place(list[0][1], eye, own); s1 = place(list[1][1], eye, own); s2 = place(list[2][1], eye, own); s3 = place(list[3][1], eye, own); s4 = place(list[4][1], eye, own);
     }
     // A ship as the shader takes it: lane, distance, roll, and its height with
     // its number times ten; number 9 is not drawn.
+    function seen(i) { var d = gaps[i]; if (mode === "" || i === 0) return d; var lap = course.lap; return ((d + lap*8.5) % lap + lap) % lap - lap/2; }
     function place(i, eye, own) {
-        var d = gaps[i], l = i === 0 ? ownX : rival(i, now), v = i === 0 ? ownV : (rival(i, now + 0.05) - l)/0.05;
-        var shown = (i > 0 ? !choosing : own) && (d < 18 || clear(eye, onTrack(d, l, 2.6)));
+        var d = seen(i), l = i === 0 ? ownX : rival(i, now), v = i === 0 ? ownV : (rival(i, now + 0.05) - l)/0.05;
+        var shown = (i > 0 ? !choosing && d < 520 && d > -60 : own) && (d < 18 || clear(eye, onTrack(d, l, 2.6)));
         return Qt.vector4d(l, d, Math.max(-0.8, Math.min(0.8, v*0.075)), 0.14*Math.sin(now*5 + i) + 10*(shown ? hullOf(i) : 9));
     }
     // Whether the road's own crest is not in between.
@@ -354,7 +557,7 @@ Item {
         }
         return true;
     }
-    function frame(steps) { for (var i=0; i<steps; i++) advance(period); if (care || drift > 0 || frames === 0) colours(); aim(); if (frames++ % 15 === 0) { shownSpeed = Math.round(speed*0.46)*10; if (playing) lapText = minutes(now - lapStart); } }
+    function frame(steps) { for (var i=0; i<steps; i++) advance(period); if (care || drift > 0 || frames === 0) colours(); aim(); if (frames++ % 15 === 0) { shownSpeed = Math.round(speed*0.46)*10; if (playing) lapText = minutes(Math.max(0, now - lapStart)); } }
     // Driven by the screen's own refresh: each frame moves on by a whole number
     // of the screen's periods (a 60th of a second, or a 50th where the TV shows
     // a 50 Hz channel), so the clock's jitter never shows.
@@ -390,7 +593,7 @@ Item {
 precision highp float;
 #endif
 attribute vec4 qt_Vertex; attribute vec2 qt_MultiTexCoord0;
-uniform mat4 vp; uniform vec4 a_; uniform vec4 b_;
+uniform mat4 vp; uniform vec4 a_; uniform vec4 b_; uniform vec4 tx; uniform vec4 ty; uniform vec4 sty;
 #define pos a_.x
 #define camD a_.y
 #define dir a_.z
@@ -399,9 +602,9 @@ uniform mat4 vp; uniform vec4 a_; uniform vec4 b_;
 #define wide b_.w
 #define far 580.
 varying vec2 q;varying float vf;varying vec4 e;
-vec2 c(float d){float w=pos+d;return vec2(40.00000000*sin(0.01265364*w)+9.00000000*sin(0.02748894*w),13.00000000*sin(0.01483530*w)+4.50000000*sin(0.03316126*w));}
-vec2 c1(float d){float w=pos+d;return vec2(0.50614548*cos(0.01265364*w)+0.24740042*cos(0.02748894*w),0.19285888*cos(0.01483530*w)+0.14922565*cos(0.03316126*w));}
-float bank(float d){float w=pos+d;return clamp(-75.*(0.00640458*sin(0.01265364*w)+0.00680077*sin(0.02748894*w)),-.75,.75);}
+vec2 c(float d){float w=pos+d;return vec2(tx.x*sin(tx.y*w)+tx.z*sin(tx.w*w),ty.x*sin(ty.y*w)+ty.z*sin(ty.w*w));}
+vec2 c1(float d){float w=pos+d;return vec2(tx.x*tx.y*cos(tx.y*w)+tx.z*tx.w*cos(tx.w*w),ty.x*ty.y*cos(ty.y*w)+ty.z*ty.w*cos(ty.w*w));}
+float bank(float d){float w=pos+d;return clamp(-75.*(tx.x*tx.y*tx.y*sin(tx.y*w)+tx.z*tx.w*tx.w*sin(tx.w*w)),-.75,.75);}
 float hash(vec2 p){p=mod(p,vec2(289.,3600.));vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
 // Row r of a mesh, drawn far to near, on the world's own grid of step S.
 float row(float r,float rows,float back,float S){return floor((pos+camD)/S)+dir*(rows-r-back);}
@@ -412,7 +615,7 @@ vec3 on(float d,float x,float y){float b=bank(d);vec2 p=c(d);return vec3(p.x+x*c
 #extension GL_OES_standard_derivatives : enable
 precision highp float;
 #endif
-varying vec2 q;varying float vf;varying vec4 e;uniform vec3 acc;uniform vec3 sec;uniform vec4 a_; uniform vec4 b_;
+varying vec2 q;varying float vf;varying vec4 e;uniform vec3 acc;uniform vec3 sec;uniform vec4 a_; uniform vec4 b_;uniform vec4 sty;uniform vec4 rul;
 #define time a_.w
 #define px b_.y
 #define wide b_.w
@@ -432,12 +635,12 @@ void o(vec3 k,float a){gl_FragColor=vec4(k*vf,a);}"
         ShaderEffect {
             anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(40, 52) }
             cullMode: ShaderEffect.NoCulling
-            property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property var vp: saver.vp; property vector4d tx: saver.tx; property vector4d ty: saver.ty; property vector4d sty: saver.sty; property vector4d rul: saver.rul; property vector4d a_: saver.packA; property vector4d b_: saver.packB
             property vector3d acc: saver.acc; property vector3d sec: saver.sec
             vertexShader: saver.common + "
 void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(40.,52.)+.5);float S=12.;float k=row(uv.y,52.,6.,S);float d=k*S-pos;float x=uv.x-20.;
  float out_=smoothstep(2.,13.,abs(x));float h=hash(vec2(x+40.,mod(k,1200.)));
- float y=c(d).y-13.+h*h*46.*out_;q=vec2(uv.x,k);e=vec4(h*out_);put(vec3(c(d).x+x*(S+abs(x)*.45),y,d));}"
+ float y=c(d).y-13.+h*h*46.*out_*sty.z;q=vec2(uv.x,k);e=vec4(h*out_);put(vec3(c(d).x+x*(S+abs(x)*.45),y,d));}"
             fragmentShader: saver.lines + "
 void main(){float l=max(ln(q.x,.7),ln(q.y,.7));o(sec*l*(.4+.8*e.x),1.);}"
         }
@@ -445,14 +648,14 @@ void main(){float l=max(ln(q.x,.7),ln(q.y,.7));o(sec*l*(.4+.8*e.x),1.);}"
         ShaderEffect {
             anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(4, 348) }
             cullMode: ShaderEffect.BackFaceCulling
-            property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property var vp: saver.vp; property vector4d tx: saver.tx; property vector4d ty: saver.ty; property vector4d sty: saver.sty; property vector4d rul: saver.rul; property vector4d a_: saver.packA; property vector4d b_: saver.packB
             property vector3d acc: saver.acc; property vector3d sec: saver.sec
             vertexShader: saver.common + "
 void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(4.,348.)+.5);float i=floor(uv.y/4.+.001);float r=uv.y-i*4.;float S=18.;
  float sd=mod(i,2.)*2.-1.;float k=row(floor(i/2.),44.,3.,S);float d=k*S-pos;float kk=mod(k,800.);
  float h=hash(vec2(sd+7.,kk)),h2=hash(vec2(sd+21.,kk)),h3=hash(vec2(sd+43.,kk));
- float live=step(.34,h3);float a=(uv.x+.5)*1.5707963;vec2 f=vec2(cos(a),sin(a))*1.41421;
- vec2 half_=vec2(4.+h2*6.,3.+h*4.5);float x=sd*(30.+h*h*95.);float H=(14.+pow(h2,2.5)*95.)*live;
+ float live=step(.34,h3)*step(.01,sty.w);float a=(uv.x+.5)*1.5707963;vec2 f=vec2(cos(a),sin(a))*1.41421;
+ vec2 half_=vec2(4.+h2*6.,3.+h*4.5);float x=sd*(30.+h*h*95.);float H=(14.+pow(h2,2.5)*95.)*live*sty.w;
  vec2 b=c(d);float y=b.y-13.+(r<.5||r>2.5?0.:H);if(r>1.5)f*=0.;if(r>.5&&r<1.5)f*=.78;
  q=vec2(uv.x,r);e=vec4(H/7.,h2,r>2.01?0.:1.,h3);if(live<.5||r>2.5){f*=0.;}
  put(vec3(b.x+x+f.x*half_.x,y,d+f.y*half_.y));}"
@@ -466,7 +669,7 @@ void main(){float w=step(q.y,1.);float l=max(eg(q.x,.9),at(q.y,1.,.9));l=max(l,w
         ShaderEffect {
             anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(24, 150) }
             cullMode: ShaderEffect.NoCulling
-            property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property var vp: saver.vp; property vector4d tx: saver.tx; property vector4d ty: saver.ty; property vector4d sty: saver.sty; property vector4d rul: saver.rul; property vector4d a_: saver.packA; property vector4d b_: saver.packB
             property vector3d acc: saver.acc; property vector3d sec: saver.sec
             vertexShader: saver.common + "
 void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(24.,150.)+.5);float S=4.;float k=row(uv.y,150.,12.,S);float d=k*S-pos;float i=uv.x-17.;
@@ -479,8 +682,12 @@ void road(){float s=abs(q.x);float ed=at(s,.985,1.6)+at(s,.875,1.);float gr=ln(q
  // boost chevrons, a run of them every 36 rows, lit one after the other
  float z=mod(q.y,36.);float m_=(wide-1.)*2.;s=abs(q.x-(mod(mod(floor(q.y/36.),100.)*7.,5.)-2.)*.25*m_);float on_=step(z,10.)*step(s,.34-.08*m_);float v=fract((z+s*5.)*.5);float ch=on_*smoothstep(.0,.08,v)*(1.-smoothstep(.42,.5,v));
  ch*=.45+.75*step(.5,fract((z+s*5.)*.1-time*2.4));
- o(acc*(ed*1.05+tri+ch*.8)+sec*gr,.94);}
- void tube(){float fk=max(fwidth(q.y),1e-5);float m=mod(q.y,300.);float t=step(200.,m)*step(m,272.);float g=mod(m,18.);float gt=(1.-t)*step(g,1.);
+ // the line, in squares, where a lap of rul.x rows ends; and the plates that give a weapon
+ vec3 more=vec3(0.);if(rul.x>.5){float lz=mod(q.y+.01,rul.x);more+=vec3(.55)*step(lz,4.)*step(abs(q.x),.875)*mod(floor(q.x*8.+8.)+floor(lz),2.);}
+ if(rul.y>.5){float run=mod(floor(q.y/36.),100.);float side_=abs(q.x-(mod(run*3.,5.)-2.)*.25);float on2=step(20.,z)*step(z,26.)*step(side_,.17)*step(.5,mod(run,3.))*step(mod(run,3.),1.5);
+  more+=vec3(1.,.28,.2)*on2*(.3+.9*max(step(.14,side_),max(step(z,20.8),step(25.2,z)))+.6*step(abs(side_-.07+abs(z-23.)*.02),.018));}
+ o(acc*(ed*1.05+tri+ch*.8)+sec*gr+more,.94);}
+ void tube(){float fk=max(fwidth(q.y),1e-5);float m=mod(q.y,300.);float t=step(sty.x,m)*step(m,272.);float g=mod(q.y,sty.y);float gt=(1.-t)*step(g,1.);
  float ring=ln(q.y*.5,1.)*.75;float ed=ln(q.x,1.2);float run=step(.86,fract(q.y*.0833-time*1.7))*step(abs(fract(q.x)-.5),.16)*step(2.,q.x)*step(q.x,5.);
  vec3 a=sec*ring*.9+acc*(ed*.6+run*.95);vec3 b=acc*(af(g,.05,1.2,fk)+af(g,.95,1.2,fk)+eg(q.x,1.)*.8);
  if(t+gt<.5)discard;o(mix(b,a,t),t>.5?.96:.6);}
@@ -490,7 +697,7 @@ void road(){float s=abs(q.x);float ed=at(s,.985,1.6)+at(s,.875,1.);float gr=ln(q
         ShaderEffect {
             anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(1, 360) }
             cullMode: ShaderEffect.NoCulling
-            property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property var vp: saver.vp; property vector4d tx: saver.tx; property vector4d ty: saver.ty; property vector4d sty: saver.sty; property vector4d rul: saver.rul; property vector4d a_: saver.packA; property vector4d b_: saver.packB
             property vector3d acc: saver.acc; property vector3d sec: saver.sec
             vertexShader: saver.common + "
 void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(1.,360.)+.5);float i=floor(uv.y/3.+.001);float r=uv.y-i*3.;float h=hash(vec2(i,3.)),h2=hash(vec2(i,9.)),h3=hash(vec2(i,27.));
@@ -507,7 +714,7 @@ void main(){o(mix(acc,vec3(1.),.45)*step(.99,e.x)*.75,0.);}"
         ShaderEffect {
             anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(2, 134) }
             cullMode: ShaderEffect.NoCulling
-            property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property var vp: saver.vp; property vector4d tx: saver.tx; property vector4d ty: saver.ty; property vector4d sty: saver.sty; property vector4d rul: saver.rul; property vector4d a_: saver.packA; property vector4d b_: saver.packB
             property vector3d acc: saver.acc; property vector3d sec: saver.sec
             property vector4d s0: saver.s0; property vector4d s1: saver.s1; property vector4d s2: saver.s2; property vector4d s3: saver.s3; property vector4d s4: saver.s4; property real yaw: saver.yaw; property real mine: saver.ship
             vertexShader: saver.common + "
@@ -521,7 +728,7 @@ varying vec3 hull; varying float sl;void main(){if(abs(fract(sl+.5)-.5)>.0005)di
         ShaderEffect {
             anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(8, 249) }
             cullMode: ShaderEffect.FrontFaceCulling
-            property var vp: saver.vp; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property var vp: saver.vp; property vector4d tx: saver.tx; property vector4d ty: saver.ty; property vector4d sty: saver.sty; property vector4d rul: saver.rul; property vector4d a_: saver.packA; property vector4d b_: saver.packB
             property vector3d acc: saver.acc; property vector3d sec: saver.sec
             property vector4d s0: saver.s0; property vector4d s1: saver.s1; property vector4d s2: saver.s2; property vector4d s3: saver.s3; property vector4d s4: saver.s4; property real yaw: saver.yaw; property real mine: saver.ship
             vertexShader: saver.common + "
@@ -561,6 +768,25 @@ varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,
  float jet=e.y*(q.y<1.?.12+.85*q.y*q.y*q.y:.75*(1.-smoothstep(1.,2.2,q.y)));float glass=e.z*step(1.,q.x)*step(q.x,2.)*step(4.,q.y)*step(q.y,6.)*.4;
  o(hull*(l*1.15+jet+glass+.07),1.);}"
         }
+        // Weapons under way: balls of wire, seven rings each (the poles have no
+        // size, so nothing shows between one and the next). Light only.
+        ShaderEffect {
+            anchors.fill: parent; mesh: GridMesh { resolution: Qt.size(8, 55) }
+            // Not visible: inside a layer that is never shown, coming back would go unnoticed.
+            opacity: saver.orbs.length > 0 ? 1 : 0
+            cullMode: ShaderEffect.NoCulling
+            property var vp: saver.vp; property vector4d tx: saver.tx; property vector4d ty: saver.ty; property vector4d sty: saver.sty; property vector4d rul: saver.rul; property vector4d a_: saver.packA; property vector4d b_: saver.packB
+            property vector3d acc: saver.acc; property vector3d sec: saver.sec
+            property vector4d o0: saver.orb(0, false); property vector4d k0: saver.orb(0, true); property vector4d o1: saver.orb(1, false); property vector4d k1: saver.orb(1, true); property vector4d o2: saver.orb(2, false); property vector4d k2: saver.orb(2, true); property vector4d o3: saver.orb(3, false); property vector4d k3: saver.orb(3, true); property vector4d o4: saver.orb(4, false); property vector4d k4: saver.orb(4, true); property vector4d o5: saver.orb(5, false); property vector4d k5: saver.orb(5, true); property vector4d o6: saver.orb(6, false); property vector4d k6: saver.orb(6, true); property vector4d o7: saver.orb(7, false); property vector4d k7: saver.orb(7, true);
+            vertexShader: saver.common + "
+uniform vec4 o0; uniform vec4 k0; uniform vec4 o1; uniform vec4 k1; uniform vec4 o2; uniform vec4 k2; uniform vec4 o3; uniform vec4 k3; uniform vec4 o4; uniform vec4 k4; uniform vec4 o5; uniform vec4 k5; uniform vec4 o6; uniform vec4 k6; uniform vec4 o7; uniform vec4 k7;
+void main(){vec2 uv=floor(qt_MultiTexCoord0*vec2(8.,55.)+.5);float i=floor((uv.y+.001)/7.);float j=uv.y-i*7.;
+ vec4 o_=i<.5?o0:i<1.5?o1:i<2.5?o2:i<3.5?o3:i<4.5?o4:i<5.5?o5:i<6.5?o6:o7;vec4 k=i<.5?k0:i<1.5?k1:i<2.5?k2:i<3.5?k3:i<4.5?k4:i<5.5?k5:i<6.5?k6:k7;
+ float th=j*.5235988;float a=uv.x*.7853982;float s=sin(th);if(j<.5||j>5.5)s=0.;
+ q=vec2(uv.x,j);e=vec4(k.z,k.w,0.,0.);put(on(o_.y-cos(th)*k.x,o_.x+cos(a)*s*o_.z,k.y+sin(a)*s*o_.w));}"
+            fragmentShader: saver.lines + "
+void main(){float l=max(ln(q.x,1.1),ln(q.y,1.1));vec3 k=e.x<.5?acc:e.x<1.5?vec3(1.):vec3(1.,.3,.18);o(k*(l+.14)*e.y,0.);}"
+        }
     }
     ShaderEffectSource { anchors.fill: parent; sourceItem: scene; smooth: true }
 
@@ -568,9 +794,9 @@ varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,
     // corner every 20 seconds, so neither marks the screen.
     Item {
         id: clockChip
-        readonly property bool atLeft: saver.corner === 1 || saver.corner === 2
-        readonly property bool atTop: saver.corner < 2
-        visible: !saver.choosing
+        readonly property bool atLeft: saver.mode === "" && (saver.corner === 1 || saver.corner === 2)
+        readonly property bool atTop: saver.mode !== "" || saver.corner < 2
+        visible: !saver.choosing && !saver.menuOn
         width: Math.round(clockRow.width + 72*saver.u); height: Math.round(84*saver.u)
         x: atLeft ? Math.round(80*saver.u) : saver.width - width - Math.round(80*saver.u)
         y: atTop ? Math.round(64*saver.u) : saver.height - height - Math.round(64*saver.u)
@@ -579,16 +805,16 @@ varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,
             id: clockRow
             anchors.centerIn: parent; spacing: Math.round(27*saver.u)
             // Driving: the place, the lap's time, and the best lap.
-            Text { visible: saver.playing; text: saver.place1 + "/5"; font.family: saver.fontName; font.capitalization: saver.caps; font.bold: !saver.wideFace; font.pixelSize: Math.round(39*saver.fu); color: Qt.rgba(saver.acc.x, saver.acc.y, saver.acc.z, 1); anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: saver.playing && saver.mode !== "trial"; text: saver.place1 + "/5"; font.family: saver.fontName; font.capitalization: saver.caps; font.bold: !saver.wideFace; font.pixelSize: Math.round(39*saver.fu); color: saver.ink; anchors.verticalCenter: parent.verticalCenter }
             Text { visible: !saver.playing && saver.day !== ""; text: saver.day; font.family: saver.fontName; font.capitalization: saver.caps; font.pixelSize: Math.round(28*saver.fu); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
-            Rectangle { visible: saver.playing || saver.day !== ""; width: 1; height: Math.round(30*saver.u); color: saver.divider; anchors.verticalCenter: parent.verticalCenter }
+            Rectangle { visible: saver.playing ? saver.mode !== "trial" : saver.day !== ""; width: 1; height: Math.round(30*saver.u); color: saver.divider; anchors.verticalCenter: parent.verticalCenter }
             Text { text: saver.playing ? saver.lapText : saver.clock; font.family: saver.fontName; font.capitalization: saver.caps; font.bold: !saver.wideFace; font.pixelSize: Math.round(39*saver.fu); color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
             Rectangle { visible: saver.playing && saver.best > 0; width: 1; height: Math.round(30*saver.u); color: saver.divider; anchors.verticalCenter: parent.verticalCenter }
             Text { visible: saver.playing && saver.best > 0; text: "\u2605 " + saver.minutes(saver.best); font.family: saver.fontName; font.capitalization: saver.caps; font.pixelSize: Math.round(28*saver.fu); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
         }
     }
     Item {
-        visible: !saver.choosing
+        visible: !saver.choosing && !saver.menuOn
         width: Math.round(speedRow.width + 72*saver.u); height: clockChip.height
         x: clockChip.atLeft ? saver.width - width - Math.round(80*saver.u) : Math.round(80*saver.u)
         y: clockChip.atTop ? saver.height - height - Math.round(64*saver.u) : Math.round(64*saver.u)
@@ -596,14 +822,14 @@ varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,
         Row {
             id: speedRow
             anchors.centerIn: parent; spacing: Math.round(15*saver.u)
-            Rectangle { width: Math.round(10*saver.u); height: width; radius: width/2; color: Qt.rgba(saver.acc.x, saver.acc.y, saver.acc.z, 1); anchors.verticalCenter: parent.verticalCenter }
+            Rectangle { width: Math.round(10*saver.u); height: width; radius: width/2; color: saver.ink; anchors.verticalCenter: parent.verticalCenter }
             // As wide as its widest, so the chip does not shake.
             Text { id: speedText; text: saver.shownSpeed; width: speedTwin.implicitWidth; horizontalAlignment: Text.AlignRight; font.family: saver.fontName; font.capitalization: saver.caps; font.bold: !saver.wideFace; font.pixelSize: Math.round(39*saver.fu); color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
             Text { text: "km/h"; font.family: saver.fontName; font.pixelSize: Math.round(28*saver.fu); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
             // The turbo left.
             Rectangle {
                 visible: saver.playing; width: Math.round(120*saver.u); height: Math.round(10*saver.u); color: saver.divider; anchors.verticalCenter: parent.verticalCenter
-                Rectangle { width: Math.round(parent.width*saver.energy); height: parent.height; color: Qt.rgba(saver.acc.x, saver.acc.y, saver.acc.z, 1) }
+                Rectangle { width: Math.round(parent.width*saver.energy); height: parent.height; color: saver.ink }
             }
         }
         Text { id: speedTwin; visible: false; text: "0000"; font: speedText.font }
@@ -616,7 +842,7 @@ varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,
         Behavior on opacity { NumberAnimation { duration: 350 } }
         width: Math.round(helpRow.width + 96*saver.u); height: Math.round(124*saver.u)
         scale: Math.min(1, (saver.width - 80*saver.u)/Math.max(1, width))
-        anchors.horizontalCenter: parent.horizontalCenter; y: Math.round((saver.playing ? 176 : 64)*saver.u)
+        anchors.horizontalCenter: parent.horizontalCenter; y: Math.round((saver.mode !== "" ? 310 : saver.playing ? 176 : 64)*saver.u)
         CutBox { anchors.fill: parent; color: saver.chip; edge: Math.max(1, Math.round(2*saver.u)); edgeColor: saver.chipEdge }
         Row {
             id: helpRow
@@ -625,7 +851,7 @@ varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,
                 model: saver.controls
                 Column {
                     spacing: Math.round(8*saver.u)
-                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData[0]; font.family: saver.fontName; font.capitalization: saver.caps; font.bold: !saver.wideFace; font.pixelSize: Math.round(32*saver.fu); color: Qt.rgba(saver.acc.x, saver.acc.y, saver.acc.z, 1) }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData[0]; font.family: saver.fontName; font.capitalization: saver.caps; font.bold: !saver.wideFace; font.pixelSize: Math.round(32*saver.fu); color: saver.ink }
                     Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData[1]; font.family: saver.fontName; font.capitalization: saver.caps; font.pixelSize: Math.round(26*saver.fu); color: saver.text }
                 }
             }
@@ -654,7 +880,7 @@ varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,
                     Text { objectName: "barName" + bar; width: Math.round(235*saver.u); text: saver.barNames[bar]; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 8; font.family: saver.fontName; font.capitalization: saver.caps; font.pixelSize: Math.round(26*saver.fu); color: saver.text; anchors.verticalCenter: parent.verticalCenter }
                     Row {
                         spacing: Math.round(6*saver.u); anchors.verticalCenter: parent.verticalCenter
-                        Repeater { model: 5; Rectangle { width: Math.round(32*saver.u); height: Math.round(12*saver.u); color: index < full ? Qt.rgba(saver.acc.x, saver.acc.y, saver.acc.z, 1) : saver.divider } }
+                        Repeater { model: 5; Rectangle { width: Math.round(32*saver.u); height: Math.round(12*saver.u); color: index < full ? saver.ink : saver.divider } }
                     }
                 }
             }
@@ -677,5 +903,12 @@ varying vec3 hull;void main(){if(e.x<.999)discard;float l=max(ln(q.x,1.),ln(q.y,
             NumberAnimation { target: hint; property: "opacity"; to: 0; duration: 700 }
             ScriptAction { script: { hint.back = true; hint.said = ""; hint.back = false; } }
         }
+    }
+    // Who made it: small, in the game's corner.
+    Text {
+        objectName: "maker"
+        visible: saver.playing || saver.menuOn || saver.choosing
+        anchors.right: parent.right; anchors.rightMargin: Math.round(40*saver.u); anchors.bottom: parent.bottom; anchors.bottomMargin: Math.round(24*saver.u)
+        text: "msavox"; font.family: saver.fontName; font.pixelSize: Math.round(24*saver.fu); color: "#a8a8a8"
     }
 }

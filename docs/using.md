@@ -226,9 +226,27 @@ OLED Care* (on unless switched off) they go slowly round the whole wheel, a turn
 every three minutes. Any button the TV passes to apps, other than OK, ends it
 and goes back to what was there; that press does nothing else.
 
-To play at once, open **Cordolo Race**, from the quick panel (▲) or
-from *Apps*, where it can be made a favourite. It begins with the choice of a team,
-◀ ▶ and then OK, which is kept for the next time:
+### Cordolo Race
+
+Open **Cordolo Race** from the quick panel (▲) or from *Apps*, where it can be made
+a favourite. The first time it asks for a name, letter by letter. Its menu, with the
+arrows and OK, or the pointer's wheel and button:
+
+| | |
+|---|---|
+| Championship | Three cups of four races, with points 10, 7, 5, 3 and 1. The top three open the next cup; a cup left halfway goes on where it was |
+| Single race | Six circuits, ◀ ▶ for the other way round, and three difficulties |
+| Time trial | Three laps alone |
+| Records | The five fastest laps and races of each circuit, by name |
+| Player | Up to eight, each with a cup, a ship and records under their name |
+| Music | Volt, Piston, Hyperion, Afterburn; lower in the menu than in the race |
+
+The red plates on the road give a **weapon**, better ones to those behind. A short OK
+uses it, OK held is the turbo: a missile for the ship ahead, a mine left behind, a
+shock wave all round, a shield for six seconds, or an extra turbo. The others have
+them too. BACK is the pause; so are twenty seconds with nothing done.
+
+Before a race comes the team, ◀ ▶ and then OK; in a cup it stays to the end:
 
 | Team | Good at |
 |---|---|
@@ -238,7 +256,8 @@ from *Apps*, where it can be made a favourite. It begins with the choice of a te
 | Ampliphon | Turning and turbo, but fragile |
 | Chiattex | Turbo and strength; slow to turn |
 
-**OK takes the wheel** of the first ship, right where it is. The road widens for it. Turn the Magic Remote
+**On the screensaver OK takes the wheel** of the first ship, right where it is, with no laps
+to count and no weapons. The driving is the same in both. The road widens for it. Turn the Magic Remote
 like a steering wheel to steer (however you hold it at that moment is straight
 ahead), hold OK for the turbo, whose charge comes back by itself, and go over the
 arrows on the road, now on one side and now on the other, for a push. The ship has
@@ -246,7 +265,7 @@ weight: it slides on when you let go, and has to be caught. The bends throw it
 outward, the more the faster, and the sides and the other ships cost speed. The chips show your place, the lap's time and your fastest
 lap, which is kept. ◀ ▶ steer too, so a race needs no tilting at all, with any
 remote; on a Magic Remote they put the pointer out, and the tilt with it, until the remote is moved.
-Twenty seconds with nothing done, and the ship drives itself again; BACK ends it.
+On the screensaver, after twenty seconds with nothing done the ship drives itself again; BACK ends it.
 The keys are shown with the teams, in the first seconds of a race, and again when
 nothing is done for a while.
 

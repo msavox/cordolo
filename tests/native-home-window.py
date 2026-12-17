@@ -91,18 +91,17 @@ with tempfile.TemporaryDirectory() as tmp:
   QTest.keyClick(win,Qt.Key_Down);rp.wait(700)
   assert home.property('dark') is False and 'key ' in home.property('darkNote'),home.property('darkNote')
   print('PASS dark screen: stays for pointer keys and the timer, ends by a button')
-  # The race opened as an app: the choice of a team, then the wheel; the pointer's keys leave both.
+  # The race opened as an app: its menu, which the pointer's keys do not end and BACK does.
   engine.rootContext().setContextProperty('params',{'saver':True,'race':True});rp.wait(900)
-  assert home.property('racing') is False and home.property('saverOn') is True
-  ship=do('settings.raceShip')[0]
+  assert home.property('racing') is False and home.property('saverOn') is True and home.property('raceMenu') is True
   for k in (1198,1199,Qt.Key_Right):QTest.keyClick(win,Qt.Key(k));rp.wait(50)
-  assert home.property('racing') is False and home.property('saverOn') is True
-  QTest.keyClick(win,Qt.Key_Return);rp.wait(100)
-  assert home.property('racing') is True and do('settings.raceShip')[0]==(ship+1)%5,do('settings.raceShip')
-  for k in (1198,1199):QTest.keyClick(win,Qt.Key(k));rp.wait(50)
-  assert home.property('racing') is True
+  assert home.property('raceMenu') is True and home.property('saverOn') is True
+  QTest.keyClick(win,Qt.Key_Escape);rp.wait(700);assert home.property('raceMenu') is False and win.property('visible') is False
+  # OK on the screensaver still drives at once; BACK leaves.
+  engine.rootContext().setContextProperty('params',{'saver':True,'d':3});rp.wait(900);assert home.property('saverOn') is True
+  QTest.keyClick(win,Qt.Key_Return);rp.wait(100);assert home.property('racing') is True and home.property('raceMenu') is False
   QTest.keyClick(win,Qt.Key_Escape);rp.wait(700);assert home.property('racing') is False and win.property('visible') is False
-  print('PASS the race as an app: a team, then the wheel, pointer keys do not end it')
+  print('PASS the race as an app opens its menu; the screensaver is still driven at once')
  if not win.property('visible'):engine.rootContext().setContextProperty('params',{'n':2});rp.wait(300)
  # BACK closes on its release: the window stays for the release the compositor delivers.
  from PySide6.QtTest import QTest
