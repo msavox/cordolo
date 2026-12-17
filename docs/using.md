@@ -221,8 +221,19 @@ panel of older TVs.
 It is a race drawn live, not a film. The clock and the speed change corner every
 20 seconds. The colours start from the theme's; with *Launcher settings → Look →
 OLED Care* (on unless switched off) they go slowly round the whole wheel, a turn
-every three minutes. Any button the TV passes to apps, a click or the pointer
-ends it and goes back to what was there; that press does nothing else.
+every three minutes. Any button the TV passes to apps, other than OK, ends it
+and goes back to what was there; that press does nothing else.
+
+To play at once, open **Cordolo Race** in *Apps* (and make it a favourite).
+
+**OK takes the wheel** of the first ship, right where it is. Turn the Magic Remote
+like a steering wheel to steer (however you hold it at that moment is straight
+ahead), hold OK for the turbo, whose charge comes back by itself, and go over the
+arrows on the road for a push. The road's bends pull outward, and the sides and the
+other ships cost speed. The chips show your place, the lap's time and your fastest
+lap, which is kept. ◀ ▶ steer too, for a remote without motion sensors; on a Magic
+Remote they put the pointer out, and the tilt with it, until the remote is moved.
+Twenty seconds with nothing done, and the ship drives itself again; BACK ends it.
 
 ### ScummVM games
 

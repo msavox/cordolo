@@ -131,7 +131,7 @@ def panel(app_dir):
     # Recorded, so a test can see which app the panel asked to uninstall.
     stubs += "    property var uninstallCalls: []\n    function uninstallRun(id) { uninstallCalls.push(id); }\n"
     (app_dir / "Launcher.qml").write_text(q[:start] + stubs + q[end:])
-    (app_dir / "WebOS.js").write_text(".pragma library\nvar Key_webOS_Back = 461;\nvar Key_webOS_Yellow = 405;\nvar Key_webOS_Red = 403;\n")
+    (app_dir / "WebOS.js").write_text(".pragma library\nvar Key_webOS_Back = 461;\nvar Key_webOS_Yellow = 405;\nvar Key_webOS_Red = 403;\nvar Key_webOS_CursorShow = 1198;\nvar Key_webOS_CursorHide = 1199;\n")
     for name in ("FavouriteStore.qml", "Strings.js", "Themes.js", "About.js"):
         (app_dir / name).write_bytes((ROOT / "ui" / name).read_bytes())
     for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml", "Saver.qml"):

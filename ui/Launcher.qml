@@ -1073,6 +1073,8 @@ FocusScope {
             motion: s.motion !== false,
             // The screensaver's colours go round the whole wheel; no key keeps it on.
             oledCare: s.oledCare !== false,
+            // The race's fastest lap, in seconds; 0: none yet.
+            raceBest: typeof s.raceBest === "number" && s.raceBest > 0 ? s.raceBest : 0,
             // The shade and the glow behind the row; no key keeps them.
             shade: s.shade !== false,
             sort: ["lg", "az", "used"].indexOf(s.sort) >= 0 ? s.sort : "lg",
@@ -1821,6 +1823,7 @@ FocusScope {
         if (item.action === "apps" || item.action === "system" || item.action === "inputs") {
             page = item.action; selected = 0; return;
         }
+        if (item.id === "cordolo:race") { noteLaunch(item.id); startSaver(true); return; }
         // "tv" is the saved rail identity, not LG's application id. Resolve
         // it here so both the Home panel and overlay launch the real app.
         var launchId = item.kind === "tv" ? "com.webos.app.livetv" : item.type === "usb" ? usbApp() : item.id;
@@ -1985,7 +1988,7 @@ FocusScope {
         noteActivity();
         // Dark screen takes every key; the release ends it, so that no half of
         // the press reaches the app underneath. HOME goes on to its own line.
-        if (dark && !isHomeKey(event.key)) { event.accepted = true; return; }
+        if (dark && !isHomeKey(event.key)) { event.accepted = true; if (!event.isAutoRepeat && !isPointerKey(event.key)) raceKey(event.key, true); return; }
         if (isExit(event.key)) { event.accepted = true; return; }
         if (isHomeKey(event.key)) {
             event.accepted = true;
@@ -2079,7 +2082,7 @@ FocusScope {
     Keys.onReleased: {
         // Not the tail of the press that started it: an infrared remote sends
         // a held OK as several quick presses.
-        if (dark && !isHomeKey(event.key)) { event.accepted = true; if (!event.isAutoRepeat && Date.now() - darkSince > 500) endDark(); return; }
+        if (dark && !isHomeKey(event.key)) { event.accepted = true; if (!event.isAutoRepeat && !isPointerKey(event.key) && !raceKey(event.key, false) && Date.now() - darkSince > 500) endDark("key " + event.key); return; }
         if (isExit(event.key)) { event.accepted = true; if (!event.isAutoRepeat && foreground) closeHome("back"); return; }
         if (modeKeyHeld === event.key) { event.accepted = true; if (!event.isAutoRepeat) modeKeyHeld = 0; return; }
         if (isHomeKey(event.key)) { event.accepted = true; return; }
@@ -2842,10 +2845,34 @@ FocusScope {
     property bool covered: false
     // How it runs, for the panel log: frames a second, over its first half minute.
     property string saverRate: ""
-    function startSaver() { saverOn = true; startDark(); }
+    // now: at the wheel at once, for the race opened as an app.
+    property bool raceNow: false
+    function startSaver(now) {
+        raceNow = now === true; saverOn = true; startDark();
+        if (raceNow && race.item) race.item.play();
+    }
+    // The TV tells apps of its pointer coming and going as if a key had been
+    // pressed, also when the remote only trembles on a table. Nobody pressed
+    // anything: neither the dark screen nor the race ends by it.
+    function isPointerKey(key) { return key !== undefined && (key === WebOS.Key_webOS_CursorShow || key === WebOS.Key_webOS_CursorHide); }
+    property string darkNote: ""        // what ended the dark screen, for the panel log
     onDarkChanged: if (!dark) saverOn = false
+    // Driving the screensaver's race: OK takes the wheel, then it is the turbo;
+    // left and right steer where the remote has no sensors. True for a key the
+    // race keeps; any other ends the screensaver.
+    readonly property bool racing: race.item !== null && race.item.playing
+    onRacingChanged: if (!racing && typeof shell.http === "function") shell.http("/tilt?off")
+    function raceKey(key, down) {
+        if (!saverOn || !race.item) return false;
+        var side = key === Qt.Key_Left ? -1 : key === Qt.Key_Right ? 1 : 0;
+        if (isOk(key)) { if (!down || racing || Date.now() - darkSince > 500) race.item.press(down); return true; }
+        if (!racing) return false;
+        if (side !== 0) race.item.arrows = down ? side : 0;
+        if (side !== 0) race.item.busyAt = race.item.now;
+        return side !== 0 || key === Qt.Key_Up || key === Qt.Key_Down;
+    }
     function startDark() { darkSince = Date.now(); dark = true; }
-    function endDark() { if (dark && foreground) closeHome("back"); }
+    function endDark(why) { if (dark && foreground) { darkNote = why + " after " + Math.round((Date.now() - darkSince)/1000) + " s"; closeHome("back"); } }
 
     function drawGlyph(c, symbol) {
         c.beginPath();
@@ -4927,6 +4954,11 @@ FocusScope {
                 item.accent = Qt.hsva(Math.max(0, a.hsvHue), a.hsvSaturation, Math.max(0.9, a.hsvValue), 1);
                 item.second = own || "#7C8798";
                 item.fontName = shell.fontName;
+                item.source = typeof shell.helper === "string" ? shell.helper + "/tilt" : "";
+                item.playHint = shell.t("race_play"); item.steerHint = shell.t("race_steer");
+                item.best = shell.settings.raceBest;
+                item.lapped.connect(function(s) { if (!(item.best > 0) || s < item.best) { item.best = s; setSetting("raceBest", Math.round(s*100)/100); } });
+                if (shell.raceNow) item.play();
                 item.care = Qt.binding(function() { return shell.settings.oledCare !== false; });
                 item.clock = Qt.binding(function() { return shell.clock; });
                 item.day = Qt.binding(function() { return shell.nowTime.toLocaleDateString(Qt.locale(shell.lang === "pt_br" ? "pt_BR" : shell.lang), "dddd d MMMM"); });
@@ -4947,14 +4979,11 @@ FocusScope {
         MouseArea {
             anchors.fill: parent; enabled: shell.dark; hoverEnabled: true; cursorShape: Qt.BlankCursor
             acceptedButtons: Qt.AllButtons
-            onClicked: if (Date.now() - shell.darkSince > 500) shell.endDark()
-            property point from: Qt.point(-1, -1)
-            onEnabledChanged: from = Qt.point(-1, -1)
-            onPositionChanged: {
-                if (!shell.saverOn) return;
-                if (from.x < 0 || Date.now() - shell.darkSince < 1000) from = Qt.point(mouse.x, mouse.y);
-                else if (Math.abs(mouse.x - from.x) + Math.abs(mouse.y - from.y) > shell.px(40)) shell.endDark();
-            }
+            // On the screensaver the pointer's button is OK: it takes the wheel.
+            onClicked: if (!shell.saverOn && Date.now() - shell.darkSince > 500) shell.endDark("click")
+            onPressed: if (shell.saverOn) shell.raceKey(Qt.Key_Return, true)
+            onReleased: if (shell.saverOn) shell.raceKey(Qt.Key_Return, false)
+            onCanceled: if (shell.saverOn) shell.raceKey(Qt.Key_Return, false)
             onWheel: wheel.accepted = true
         }
     }

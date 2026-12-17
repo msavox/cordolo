@@ -18,6 +18,8 @@ const { Preloader, panelRunning, foregroundSafe } = require('./preload');
 const measureIcon = require('./mono').measure;
 const setup = require('./setup');
 const { Saver } = require('./saver');
+const { Tilt } = require('./tilt');
+const tilt = new Tilt();
 const { ScummVM, ID: SCUMMVM, PREFIX: GAME } = require('./scummvm');
 // One copy of the request guard, shared/guard.js: tools/build.py puts it next to
 // this file in the package, in the source tree it is two folders up.
@@ -130,6 +132,7 @@ const scummvm = new ScummVM({
   log: (text) => note(text)
 });
 
+const RACE = 'cordolo:race';
 async function inventory() {
   // open: the ids the app manager has running, for the panel's mark on open apps.
   const [r, running] = await Promise.all([
@@ -153,6 +156,8 @@ async function inventory() {
     const icon = g.icon || own.icon;
     apps.push({ id: g.id, title: g.title, icon: icon, mono: monoFor(icon), removable: false });
   }
+  // The screensaver's race, opened at the wheel.
+  apps.push({ id: RACE, title: 'Cordolo Race', icon: 'race.png', mono: monoFor('race.png'), removable: false });
   return { returnValue: true, apps, open };
 }
 
@@ -262,6 +267,13 @@ const server = http.createServer(async (req, res) => {
       note('uninstall ' + id + ' (' + method + ')');
       return send(res, 200, await luna('luna://com.webos.appInstallService/' + method, { id: id }));
     }
+    if (url.pathname === '/tilt') {
+      if (!guard.marked(req)) return send(res, 403, { returnValue: false, errorText: 'header' });
+      if ('off' in query) { tilt.off(); return send(res, 200, { returnValue: true }); }
+      res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+      tilt.listen(res);
+      return;
+    }
     if (url.pathname === '/inputs') {
       return send(res, 200, await luna('luna://com.webos.service.eim/getAllInputStatus', {}));
     }
@@ -289,6 +301,7 @@ const server = http.createServer(async (req, res) => {
       const id = String(query.id || '');
       if (!known.size) { const inv = await inventory(); if (inv.apps) known = new Set(inv.apps.map((a) => a.id)); }
       if (!known.has(id) && !SYSTEM_IDS.test(id)) return send(res, 403, { returnValue: false, errorText: 'unknown id' });
+      if (id === RACE) return send(res, 200, await launchSaver({ saver: true, race: true }));
       if (id.startsWith(GAME)) return send(res, 200, await scummvm.launch(id));
       if (id === 'com.webos.app.home') returner.noteHomeRequest();
       // Launch parameters (the Settings page to open) as JSON, up to 2 KB.
@@ -500,6 +513,11 @@ const preloader = new Preloader({
   },
   log: note
 });
+function launchSaver(params) {
+  const id = nativeHome() ? 'com.webos.app.home' : APP;
+  if (nativeHome()) returner.noteHomeRequest();
+  return luna('luna://com.webos.applicationManager/launch', { id: id, params: params });
+}
 const saver = new Saver({
   value: readSettings().saver,
   save: (value) => saveSettings({ saver: value }),
@@ -509,11 +527,7 @@ const saver = new Saver({
     sub.on('response', (m) => take(m.payload));
     return sub;
   },
-  launch: () => {
-    const id = nativeHome() ? 'com.webos.app.home' : APP;
-    if (nativeHome()) returner.noteHomeRequest();
-    return luna('luna://com.webos.applicationManager/launch', { id: id, params: { saver: true } });
-  },
+  launch: () => launchSaver({ saver: true }),
   log: note
 });
 saver.start();

@@ -7,6 +7,7 @@ var names = {en: "English", es: "Español", de: "Deutsch", pl: "Polski", fr: "Fr
 var table = {
     en: {
         dark_title: "Dark screen", set_live_inputs: "Light on inputs that are on", dark_hint: "Sound stays on. Press any button to bring the picture back.",
+        race_play: "OK to drive", race_steer: "Tilt the remote to steer, hold OK for turbo",
         quick_saver: "Screensaver", set_oled_care: "OLED Care", quick_sleepTimer: "Sleep timer", quick_soundOutput: "Sound output", quick_pictureMode: "Picture mode", quick_backlight: "Panel light", quick_off: "Off", quick_minutes: "{n} min", quick_failed: "The TV did not take the change.", quick_unread: "The TV’s settings could not be read.", snd_tv: "TV speakers", snd_optical: "Optical", snd_headphone: "Headphones", pic_vivid: "Vivid", pic_standard: "Standard", pic_eco: "Eco", pic_cinema: "Cinema", pic_sports: "Sports", pic_game: "Game", pic_personalized: "Personalised", hint_quick: "quick settings",
         inputs_title: "Inputs", off_row_sub: "Not on the Home row", hint_add_row: "add to the Home row", hint_remove_row: "remove from the Home row", device_usb: "USB drive", device_component: "Component",
         hint_or: "or",
@@ -82,6 +83,7 @@ var table = {
     },
     es: {
         dark_title: "Pantalla a oscuras", set_live_inputs: "Luz en las entradas encendidas", dark_hint: "El sonido sigue. Pulsa cualquier botón para recuperar la imagen.",
+        race_play: "OK para conducir", race_steer: "Inclina el mando para girar, mantén OK para el turbo",
         quick_saver: "Salvapantallas", set_oled_care: "OLED Care", quick_sleepTimer: "Temporizador", quick_soundOutput: "Salida de sonido", quick_pictureMode: "Modo de imagen", quick_backlight: "Luz del panel", quick_off: "Apagado", quick_minutes: "{n} min", quick_failed: "El TV no aceptó el cambio.", quick_unread: "No se pudieron leer los ajustes del TV.", snd_tv: "Altavoces del TV", snd_optical: "Óptica", snd_headphone: "Auriculares", pic_vivid: "Vivo", pic_standard: "Estándar", pic_eco: "Eco", pic_cinema: "Cine", pic_sports: "Deportes", pic_game: "Juego", pic_personalized: "Personalizado", hint_quick: "ajustes rápidos",
         inputs_title: "Entradas", off_row_sub: "No está en la fila de inicio", hint_add_row: "añadir a la fila de inicio", hint_remove_row: "quitar de la fila de inicio", device_usb: "Unidad USB", device_component: "Componentes",
         hint_or: "o",
@@ -157,6 +159,7 @@ var table = {
     },
     de: {
         dark_title: "Bildschirm dunkel", set_live_inputs: "Licht an eingeschalteten Eingängen", dark_hint: "Der Ton läuft weiter. Beliebige Taste drücken, um das Bild zurückzuholen.",
+        race_play: "OK zum Fahren", race_steer: "Fernbedienung neigen zum Lenken, OK halten für Turbo",
         quick_saver: "Bildschirmschoner", set_oled_care: "OLED Care", quick_sleepTimer: "Sleep-Timer", quick_soundOutput: "Tonausgabe", quick_pictureMode: "Bildmodus", quick_backlight: "Panel-Helligkeit", quick_off: "Aus", quick_minutes: "{n} Min.", quick_failed: "Der Fernseher hat die Änderung nicht übernommen.", quick_unread: "Die Einstellungen des Fernsehers konnten nicht gelesen werden.", snd_tv: "TV-Lautsprecher", snd_optical: "Optisch", snd_headphone: "Kopfhörer", pic_vivid: "Lebhaft", pic_standard: "Standard", pic_eco: "Eco", pic_cinema: "Kino", pic_sports: "Sport", pic_game: "Spiel", pic_personalized: "Personalisiert", hint_quick: "Schnelleinstellungen",
         inputs_title: "Eingänge", off_row_sub: "Nicht in der Home-Reihe", hint_add_row: "zur Home-Reihe hinzufügen", hint_remove_row: "aus der Home-Reihe entfernen", device_usb: "USB-Laufwerk", device_component: "Komponente",
         hint_or: "oder",
@@ -232,6 +235,7 @@ var table = {
     },
     pl: {
         dark_title: "Ciemny ekran", set_live_inputs: "Światełko na włączonych wejściach", dark_hint: "Dźwięk gra dalej. Naciśnij dowolny przycisk, aby przywrócić obraz.",
+        race_play: "OK, aby prowadzić", race_steer: "Przechylaj pilota, aby skręcać, przytrzymaj OK, aby włączyć turbo",
         quick_saver: "Wygaszacz ekranu", set_oled_care: "OLED Care", quick_sleepTimer: "Wyłącznik czasowy", quick_soundOutput: "Wyjście dźwięku", quick_pictureMode: "Tryb obrazu", quick_backlight: "Jasność panelu", quick_off: "Wyłączony", quick_minutes: "{n} min", quick_failed: "Telewizor nie przyjął zmiany.", quick_unread: "Nie udało się odczytać ustawień telewizora.", snd_tv: "Głośniki TV", snd_optical: "Optyczne", snd_headphone: "Słuchawki", pic_vivid: "Żywy", pic_standard: "Standardowy", pic_eco: "Eco", pic_cinema: "Kino", pic_sports: "Sport", pic_game: "Gra", pic_personalized: "Spersonalizowany", hint_quick: "szybkie ustawienia",
         inputs_title: "Wejścia", off_row_sub: "Nie ma go na pasku głównym", hint_add_row: "dodaj do paska głównego", hint_remove_row: "usuń z paska głównego", device_usb: "Pamięć USB", device_component: "Komponent",
         hint_or: "lub",
@@ -307,6 +311,7 @@ var table = {
     },
     fr: {
         dark_title: "Écran noir", set_live_inputs: "Voyant sur les entrées allumées", dark_hint: "Le son continue. Appuyez sur une touche pour retrouver l’image.",
+        race_play: "OK pour piloter", race_steer: "Inclinez la télécommande pour tourner, maintenez OK pour le turbo",
         quick_saver: "Économiseur d’écran", set_oled_care: "OLED Care", quick_sleepTimer: "Minuterie de veille", quick_soundOutput: "Sortie audio", quick_pictureMode: "Mode d’image", quick_backlight: "Lumière de la dalle", quick_off: "Désactivée", quick_minutes: "{n} min", quick_failed: "Le téléviseur n’a pas accepté le changement.", quick_unread: "Impossible de lire les réglages du téléviseur.", snd_tv: "Haut-parleurs TV", snd_optical: "Optique", snd_headphone: "Casque", pic_vivid: "Vif", pic_standard: "Standard", pic_eco: "Eco", pic_cinema: "Cinéma", pic_sports: "Sport", pic_game: "Jeu", pic_personalized: "Personnalisé", hint_quick: "réglages rapides",
         inputs_title: "Entrées", off_row_sub: "Absente de la rangée d'accueil", hint_add_row: "ajouter à la rangée d'accueil", hint_remove_row: "retirer de la rangée d'accueil", device_usb: "Clé USB", device_component: "Composante",
         hint_or: "ou",
@@ -382,6 +387,7 @@ var table = {
     },
     it: {
         dark_title: "Schermo oscurato", set_live_inputs: "Spia sugli ingressi accesi", dark_hint: "L’audio continua. Premi un tasto qualsiasi per riavere l’immagine.",
+        race_play: "OK per guidare", race_steer: "Inclina il telecomando per sterzare, tieni premuto OK per il turbo",
         quick_saver: "Salvaschermo", set_oled_care: "OLED Care", quick_sleepTimer: "Timer di spegnimento", quick_soundOutput: "Uscita audio", quick_pictureMode: "Modalità immagine", quick_backlight: "Luce del pannello", quick_off: "Spento", quick_minutes: "{n} min", quick_failed: "Il TV non ha accettato la modifica.", quick_unread: "Impossibile leggere le impostazioni del TV.", snd_tv: "Altoparlanti TV", snd_optical: "Ottica", snd_headphone: "Cuffie", pic_vivid: "Vivace", pic_standard: "Standard", pic_eco: "Eco", pic_cinema: "Cinema", pic_sports: "Sport", pic_game: "Gioco", pic_personalized: "Personalizzata", hint_quick: "pannello rapido",
         inputs_title: "Ingressi", off_row_sub: "Non nella riga della home", hint_add_row: "aggiungi alla riga della home", hint_remove_row: "togli dalla riga della home", device_usb: "Unità USB", device_component: "Component",
         hint_or: "o",
@@ -457,6 +463,7 @@ var table = {
     },
     pt: {
         dark_title: "Ecrã escuro", set_live_inputs: "Luz nas entradas ligadas", dark_hint: "O som continua. Prima qualquer botão para voltar à imagem.",
+        race_play: "OK para conduzir", race_steer: "Incline o comando para virar, mantenha OK para o turbo",
         quick_saver: "Protetor de ecrã", set_oled_care: "OLED Care", quick_sleepTimer: "Temporizador", quick_soundOutput: "Saída de som", quick_pictureMode: "Modo de imagem", quick_backlight: "Luz do painel", quick_off: "Desligado", quick_minutes: "{n} min", quick_failed: "A TV não aceitou a alteração.", quick_unread: "Não foi possível ler as definições da TV.", snd_tv: "Altifalantes da TV", snd_optical: "Ótica", snd_headphone: "Auscultadores", pic_vivid: "Vívido", pic_standard: "Padrão", pic_eco: "Eco", pic_cinema: "Cinema", pic_sports: "Desporto", pic_game: "Jogo", pic_personalized: "Personalizado", hint_quick: "definições rápidas",
         inputs_title: "Entradas", off_row_sub: "Fora da fila inicial", hint_add_row: "adicionar à fila inicial", hint_remove_row: "remover da fila inicial", device_usb: "Unidade USB", device_component: "Componente",
         hint_or: "ou",
@@ -532,6 +539,7 @@ var table = {
     },
     pt_br: {
         dark_title: "Tela escura", set_live_inputs: "Luz nas entradas ligadas", dark_hint: "O som continua. Pressione qualquer botão para voltar à imagem.",
+        race_play: "OK para pilotar", race_steer: "Incline o controle para virar, segure OK para o turbo",
         quick_saver: "Protetor de tela", set_oled_care: "OLED Care", quick_sleepTimer: "Timer de desligamento", quick_soundOutput: "Saída de som", quick_pictureMode: "Modo de imagem", quick_backlight: "Luz do painel", quick_off: "Desligado", quick_minutes: "{n} min", quick_failed: "A TV não aceitou a alteração.", quick_unread: "Não foi possível ler os ajustes da TV.", snd_tv: "Alto-falantes da TV", snd_optical: "Óptica", snd_headphone: "Fones de ouvido", pic_vivid: "Vívido", pic_standard: "Padrão", pic_eco: "Eco", pic_cinema: "Cinema", pic_sports: "Esportes", pic_game: "Jogo", pic_personalized: "Personalizado", hint_quick: "ajustes rápidos",
         inputs_title: "Entradas", off_row_sub: "Fora da tela inicial", hint_add_row: "adicionar à tela inicial", hint_remove_row: "remover da tela inicial", device_usb: "Pendrive", device_component: "Componente",
         hint_or: "ou",
@@ -649,6 +657,7 @@ var table = {
     },
     nl: {
         dark_title: "Donker scherm", set_live_inputs: "Lampje op ingeschakelde ingangen", dark_hint: "Het geluid gaat door. Druk op een knop om het beeld terug te halen.",
+        race_play: "OK om te rijden", race_steer: "Kantel de afstandsbediening om te sturen, houd OK ingedrukt voor turbo",
         quick_saver: "Schermbeveiliging", set_oled_care: "OLED Care", quick_sleepTimer: "Slaaptimer", quick_soundOutput: "Geluidsuitvoer", quick_pictureMode: "Beeldmodus", quick_backlight: "Paneellicht", quick_off: "Uit", quick_minutes: "{n} min", quick_failed: "De tv heeft de wijziging niet overgenomen.", quick_unread: "De instellingen van de tv konden niet worden gelezen.", snd_tv: "Tv-luidsprekers", snd_optical: "Optisch", snd_headphone: "Hoofdtelefoon", pic_vivid: "Levendig", pic_standard: "Standaard", pic_eco: "Eco", pic_cinema: "Bioscoop", pic_sports: "Sport", pic_game: "Game", pic_personalized: "Gepersonaliseerd", hint_quick: "snelle instellingen",
         inputs_title: "Ingangen", off_row_sub: "Niet in de Home-rij", hint_add_row: "aan de Home-rij toevoegen", hint_remove_row: "uit de Home-rij halen", device_usb: "USB-stick", device_component: "Component",
         hint_or: "of",
@@ -724,6 +733,7 @@ var table = {
     },
     cs: {
         dark_title: "Tmavá obrazovka", set_live_inputs: "Kontrolka na zapnutých vstupech", dark_hint: "Zvuk hraje dál. Obraz vrátíte stiskem libovolného tlačítka.",
+        race_play: "OK pro řízení", race_steer: "Nakláněním ovladače zatáčíte, podržením OK zapnete turbo",
         quick_saver: "Spořič obrazovky", set_oled_care: "OLED Care", quick_sleepTimer: "Časovač vypnutí", quick_soundOutput: "Zvukový výstup", quick_pictureMode: "Režim obrazu", quick_backlight: "Jas panelu", quick_off: "Vypnuto", quick_minutes: "{n} min", quick_failed: "Televizor změnu nepřijal.", quick_unread: "Nastavení televizoru se nepodařilo načíst.", snd_tv: "Reproduktory TV", snd_optical: "Optický", snd_headphone: "Sluchátka", pic_vivid: "Živý", pic_standard: "Standardní", pic_eco: "Eco", pic_cinema: "Kino", pic_sports: "Sport", pic_game: "Hra", pic_personalized: "Přizpůsobený", hint_quick: "rychlé nastavení",
         inputs_title: "Vstupy", off_row_sub: "Není na domovské liště", hint_add_row: "přidat na domovskou lištu", hint_remove_row: "odebrat z domovské lišty", device_usb: "Disk USB", device_component: "Komponentní",
         hint_or: "nebo",

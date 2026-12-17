@@ -122,6 +122,7 @@ def webos10_ipk(spec, version):
         (app_dir + "Themes.js", (ROOT / "ui/Themes.js").read_bytes()),
         (app_dir + "About.js", (ROOT / "ui/About.js").read_bytes()),
         (app_dir + "icon.png", (ROOT / "ui/icon.png").read_bytes()),
+        (app_dir + "race.png", (ROOT / "ui/race.png").read_bytes()),
     ]
     files += [(app_dir + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml", "Saver.qml")]
     files += [(app_dir + "input-icons/" + p.name, p.read_bytes()) for p in input_icon_files()]
