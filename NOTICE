@@ -14,7 +14,3 @@ in Cordolo are under the GNU Affero General Public License, version 3.
 Fonts in ui/fonts (Inter, Michroma, Chakra Petch) are under the SIL Open Font
 License 1.1; their licence texts are next to them. They are cut down to the
 characters the panel can need (tools/prepare-fonts.py).
-
-The pictures in ui/copland are Copland Linux's own drawings, except those named
-mac-*.png: these are icons of the classic Mac OS, copyright Apple Computer, Inc.,
-and are not covered by the licence of this project.
