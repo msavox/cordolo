@@ -51,7 +51,7 @@ INPUTS_SMALL = [("Blu-ray Player", True), ("", False)]
 EXTRA_INPUTS = [{"id": "com.webos.app.externalinput.av1", "title": "AV 1", "label": "", "cec": "", "name": "", "present": False, "type": "av"}]
 USB = [{"id": "usb:usb_1", "deviceId": "usb_1", "title": "USB 1", "label": "SanDisk", "cec": "", "name": "SanDisk", "present": True, "type": "usb"}]
 
-CHARCOAL = ""   # --charcoal: Copland's own face, which is not shipped
+COPLAND = ""   # --copland: the folder with what is not shipped (docs/themes.md)
 
 MAIN = '''import QtQuick
 Item {
@@ -117,8 +117,8 @@ def live(spec, on):
 def panel(app_dir):
     """The panel as a desktop Qt 6 can load it, plus Config.js and app icons."""
     q = (ROOT / "ui/Launcher.qml").read_text()
-    if CHARCOAL:
-        q = q.replace("file:///var/lib/webosbrew/rawin-launcher-fonts/Charcoal.ttf", Path(CHARCOAL).resolve().as_uri())
+    if COPLAND:
+        q = q.replace("file:///var/lib/webosbrew/rawin-launcher-copland", Path(COPLAND).resolve().as_uri())
     q = q.replace("import QtGraphicalEffects 1.0\n", "import Qt5Compat.GraphicalEffects\n")
     q = q.replace("import WebOSServices 1.0\n", "").replace("import WebOS.Global 1.0\n", 'import "WebOS.js" as WebOS\n')
     q = q.replace(FONTS, (ROOT / "ui/fonts").as_uri() + "/")
@@ -138,9 +138,10 @@ def panel(app_dir):
     (app_dir / "WebOS.js").write_text(".pragma library\nvar Key_webOS_Back = 461;\nvar Key_webOS_Yellow = 405;\nvar Key_webOS_Red = 403;\nvar Key_webOS_CursorShow = 1198;\nvar Key_webOS_CursorHide = 1199;\n")
     for name in ("FavouriteStore.qml", "Strings.js", "Themes.js", "About.js"):
         (app_dir / name).write_bytes((ROOT / "ui" / name).read_bytes())
-    for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml", "Saver.qml", "RaceSound.qml", "Race.js", "RaceMenu.qml", "RaceSay.qml", "RaceRoad.qml", "RaceTable.qml", "race.png"):
+    for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml", "Saver.qml"):
         (app_dir / name).write_bytes((ROOT / "ui" / name).read_bytes())
     shutil.copytree(ROOT / "ui/input-icons", app_dir / "input-icons")
+    shutil.copytree(ROOT / "ui/copland", app_dir / "copland")
     apps = []
     for app_id, title, color in APPS:
         icon = QImage(240, 240, QImage.Format_RGB32)
@@ -172,10 +173,10 @@ def main():
     parser.add_argument("--out", default=str(ROOT / "dist/render"), help="output directory (default: dist/render)")
     parser.add_argument("--theme", default="default", help="a theme id from ui/Themes.js")
     parser.add_argument("--only", default="", help="scene names to draw, separated by commas (default: all)")
-    parser.add_argument("--charcoal", default="", help="a Charcoal font file, for the Copland themes")
+    parser.add_argument("--copland", default="", help="a folder with Charcoal.ttf, as on a TV, for the Copland themes")
     args = parser.parse_args()
-    global CHARCOAL
-    CHARCOAL = args.charcoal
+    global COPLAND
+    COPLAND = args.copland
     w, h = (int(v) for v in args.size.split("x"))
     app = QGuiApplication(sys.argv)
     out = Path(args.out)

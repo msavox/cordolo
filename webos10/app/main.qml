@@ -132,7 +132,7 @@ WebOSWindow {
         // Launching the regular app tile while takeover is enabled must bring
         // the Home instance forward, not leave two independent panels running.
         initialized = true;
-        if (startup && startup.saver === true) home.startSaver(startup.race === true);
+        if (startup && startup.saver === true) home.startSaver();
         home.http("/home", function(r) {
             win.backMode = r.backMode || "";
             if (!nativeHome && r.nativeHome) home.http("/launch?id=com.webos.app.home", function() { win.hide(); Qt.quit(); });
@@ -170,12 +170,11 @@ WebOSWindow {
         // With the panel open, an app launched from elsewhere covers it without
         // a word: the window still says shown and active, so it is mapped anew.
         if (launchParams && launchParams.saver === true) {
-            // Already there, being driven or after it: nothing to start again.
+            // Already there: nothing to start again.
             // Nor over a screen darkened by hand: the timer must not light it up.
-            var race = launchParams.race === true;
-            if (win.visible && win.active && home.dark && !race) return;
-            if (win.visible) { note("-> screensaver, mapped again"); mapAgain(true, race); }
-            else { note("-> screensaver"); show(); home.startSaver(race); }
+            if (win.visible && win.active && home.dark) return;
+            if (win.visible) { note("-> screensaver, mapped again"); mapAgain(true); }
+            else { note("-> screensaver"); show(); home.startSaver(); }
             return;
         }
         // Settings → Remote button waiting for a press: the press may be the
@@ -201,10 +200,9 @@ WebOSWindow {
     property real homeAt: 0
     Timer { id: burstTimer; interval: 700; onTriggered: if (!win.visible || !home.foreground) win.show() }
     property bool saverNext: false
-    property bool raceNext: false
-    function mapAgain(saver, race) { hideTimer.stop(); saverNext = saver; raceNext = race === true; unmapTimer.restart(); }
+    function mapAgain(saver) { hideTimer.stop(); saverNext = saver; unmapTimer.restart(); }
     Timer { id: unmapTimer; interval: 100; onTriggered: { win.visible = false; remapTimer.restart(); } }
-    Timer { id: remapTimer; interval: 200; onTriggered: { var saver = saverNext; show(); if (saver) home.startSaver(raceNext); } }
+    Timer { id: remapTimer; interval: 200; onTriggered: { var saver = saverNext; show(); if (saver) home.startSaver(); } }
 
     function show() {
         hideTimer.stop(); mapTimer.stop(); unmapTimer.stop(); remapTimer.stop(); saverNext = false;
@@ -241,7 +239,6 @@ WebOSWindow {
         id: home
         anchors.fill: parent
         covered: coveredTimer.covered
-        onSaverRateChanged: win.note("screensaver " + saverRate)
         onDarkNoteChanged: win.note("dark screen ended by " + darkNote)
         foreground: !win.preloaded
         onCloseRequested: if (home.closeReason === "back") win.closeByBack(); else win.hide()

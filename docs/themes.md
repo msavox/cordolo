@@ -5,7 +5,8 @@ values are a list; moving along it repaints the panel at once, so the list
 itself is the preview. The choice is saved with the other settings and kept
 by updates.
 
-There are ten: **Default**, the launcher's original grey look, eight
+A new install starts with **Copland Dark**. The others are the light
+**Copland**, the three cut themes, **Default**, the launcher's original grey look, eight
 two-colour themes, four on a dark base and four on a light one, and
 **AMOLED**, for OLED screens: pure black and white. Under the name and the
 row the shade is solid black, the tiles, pills, menu and clock bar are black
@@ -18,17 +19,20 @@ Sky and Violet were taken out in 0.14.0; a TV that had one of them saved
 falls back to Default.)
 
 **Copland** is the look of Copland Linux: light grey Platinum faces with a
-black outline and a relief of light and shade, Lavender for the focus, a light
-bar at the top and a title bar's lines in the settings. Its colours are
+black outline and a relief of light and shade, Lavender for the focus, one menu
+bar across the top with Copland's mark, the weather and the clock, and a title
+bar's lines in the settings. Its colours are
 spelled out in `ui/Themes.js` rather than made from two. **Copland Dark** is
 the same with dark faces.
 
 Its face is Charcoal, which is Apple's and does not come with Cordolo: without
 it both themes use Inter. If you have the font, put it on the TV as
-`/var/lib/webosbrew/rawin-launcher-fonts/Charcoal.ttf` and restart the panel;
+`/var/lib/webosbrew/rawin-launcher-copland/Charcoal.ttf` and restart the panel;
 updates leave it there.
 
 <img src="themes/copland.png" width="100%" alt="Copland theme: light grey tiles with a relief, focused HDMI 2 pill in Lavender">
+
+<img src="themes/copland-dark.png" width="100%" alt="Copland Dark theme: the same with dark grey faces">
 
 ## What the two colours do
 

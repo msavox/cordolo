@@ -46,9 +46,15 @@ with tempfile.TemporaryDirectory() as tmp:
  scene(settings={'theme':'copland_dark','motion':False,'lang':'it'})
  ok(js('shell.platinum') and set(js('Object.keys(shell.theme)'))==mine and js('shell.chip')=='#3c3c3c' and js('shell.ink')=='#f0f0f0')
  ok(js('shell.t("theme_copland_dark")')=='Copland scuro')
+ # One menu bar across the top, with the mark, the weather and the status in it.
+ bar=items('menuBar')[0];mark=items('coplandMark')[0];chips=[mark,items('weatherChip')[0],items('statusChip')[0]]
+ ok(bar.isVisible() and bar.y()==0 and bar.width()==js('shell.width') and all(0<=c.y() and c.y()+c.height()<=bar.height() for c in chips))
+ ok(mark.isVisible() and chips[1].x()>=mark.x()+mark.width() and chips[2].x()>=chips[1].x()+chips[1].width())
+ saver=(ROOT/'ui/Saver.qml').read_text();names=__import__('re').findall(r'"([\w-]+)"',saver[saver.index('var pictures'):saver.index('function pick')])
+ ok(len(names)>=30 and {n+'.png' for n in names}|{'mark.png'}=={f.name for f in (ROOT/'ui/copland').iterdir()})
  # The other themes keep their shapes and colours.
  for name in ['default','cut_volt','amoled','cobalt']:
   scene(settings={'theme':name,'motion':False,'lang':'en'})
-  ok(not js('shell.platinum') and len(items('relief'))==0,name)
+  ok(not js('shell.platinum') and len(items('relief'))==0 and not items('menuBar')[0].isVisible(),name)
   ok(js('shell.barText')==js('shell.theme.text') and js('shell.chipAccent')==js('shell.theme.ring') and js('shell.edgeWidth')==1 and js('shell.round(18)')==js('shell.px(18)'),name)
 print('PASS copland theme: %d checks'%count)

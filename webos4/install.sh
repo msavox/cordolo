@@ -49,6 +49,8 @@ cp "$UI"/fonts/* "$BASE/current/fonts/"
 cp "$UI/DeviceIcons.js" "$UI/DeviceIcon.qml" "$UI/CutBox.qml" "$BASE/current/"
 mkdir -p "$BASE/current/input-icons"
 cp "$UI"/input-icons/* "$BASE/current/input-icons/"
+mkdir -p "$BASE/current/copland"
+cp "$UI"/copland/* "$BASE/current/copland/"
 # The TV's webOS version, shown in the panel's corner with the variant.
 webos=$(sed -n 's/.*release \([0-9][0-9.]*\).*/\1/p' /etc/starfish-release 2>/dev/null | head -n 1)
 sed -i "s/^var webos = .*/var webos = \"$webos\";/" "$BASE/current/Config.js"

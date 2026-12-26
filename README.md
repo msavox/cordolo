@@ -24,7 +24,7 @@ way; its documentation, in [docs](docs/README.md), applies here.
     <td width="50%"><img src="docs/screenshots/cordolo-flare.jpg" alt="The Home row in the Flare theme, orange on a light base"></td>
   </tr>
   <tr>
-    <td><b>Cut themes.</b> Volt, Ice and Flare: tiles, inputs, shortcuts, the clock, the weather and the key hints have two corners cut at 45°, and the focus ring and the app icons follow the shape. Volt is the theme a new install starts with; Homebar's nine themes are still there.</td>
+    <td><b>Cut themes.</b> Volt, Ice and Flare: tiles, inputs, shortcuts, the clock, the weather and the key hints have two corners cut at 45°, and the focus ring and the app icons follow the shape. Homebar's nine themes are still there.</td>
     <td><b>Motion.</b> In a cut theme, each move of the focus snaps the ring onto the tile, lights a row of chevrons and shoots a line over the name, next to a counter such as 02 / 11. Three short lines run round the edge of the screen while the bar is open. <i>Animations</i> off stops all of it.</td>
   </tr>
   <tr>
@@ -37,14 +37,14 @@ way; its documentation, in [docs](docs/README.md), applies here.
   </tr>
 </table>
 
-- **Screensaver** (overlay and System HOME): a race of wireframe ships, drawn live
-  at up to 60 frames a second, after 1, 5, 10 or 20 minutes without a button and
-  with no video playing. *OLED Care* (*Look*) takes its colours slowly round the
-  whole wheel, so every colour of pixel gets its turn. OK takes the wheel: the
-  Magic Remote steers by being tilted, OK held is the turbo, with
-  four pieces of music and effects. *Cordolo Race* in *Apps* is the
-  whole game: championship, single race, time trial, six circuits, five teams,
-  weapons, players and records.
+- **Copland and Copland Dark**: Platinum faces with a relief, Lavender for the
+  focus and one menu bar across the top. A new install starts with Copland Dark;
+  see [Themes](docs/themes.md).
+- **Screensaver** (overlay and System HOME): as on a Mac of the nineties, floppy
+  disks, folders and small computers in big pixels cross the night, and a Platinum
+  window with the time bounces among them. After 1, 5, 10 or 20 minutes without a
+  button and with no video playing. Everything moves, so nothing stays lit
+  in one place.
 - **ScummVM games as apps** (overlay and System HOME): each game in ScummVM's
   list is a tile of its own, with its icon, and opens straight into the game.
 - **Quick panel**: ▲ on the Home row for the screensaver, the sleep timer, the sound output, the

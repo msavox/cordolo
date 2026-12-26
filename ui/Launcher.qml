@@ -7,7 +7,6 @@ import "Strings.js" as Strings
 import "Themes.js" as Themes
 import "About.js" as About
 import "DeviceIcons.js" as DeviceIcons
-import "Race.js" as Race
 
 FocusScope {
     id: shell
@@ -705,7 +704,7 @@ FocusScope {
     FontLoader { id: interBold; source: "file:///var/lib/webosbrew/rawin-launcher/current/fonts/Inter-Bold.ttf" }
     FontLoader { id: medium; source: "file:///usr/share/fonts/MuseoSans-Medium.ttf" }
     // Cut themes: the name above the row in a squared, technical face.
-    FontLoader { id: charcoal; source: "file:///var/lib/webosbrew/rawin-launcher-fonts/Charcoal.ttf" }
+    FontLoader { id: charcoal; source: "file:///var/lib/webosbrew/rawin-launcher-copland/Charcoal.ttf" }
     FontLoader { id: michroma; source: "file:///var/lib/webosbrew/rawin-launcher/current/fonts/Michroma-Regular.ttf" }
     FontLoader { id: chakra; source: "file:///var/lib/webosbrew/rawin-launcher/current/fonts/ChakraPetch-Bold.ttf" }
 
@@ -829,7 +828,7 @@ FocusScope {
         var weather = s.weather !== false;
         var groups = [
             {title: "grp_about", keys: ["about"]},
-            {title: "grp_look", keys: ["lang", "theme"].concat(cut ? ["cutTitle"] : [], ["shade", "size", "favSize", "levelRow", "monoIcons", "openMark", "motion"], Config.saver ? ["oledCare", "raceMusic"] : [])},
+            {title: "grp_look", keys: ["lang", "theme"].concat(cut ? ["cutTitle"] : [], ["shade", "size", "favSize", "levelRow", "monoIcons", "openMark", "motion"])},
             // Live TV is switched with the inputs, so the row stays one list.
             {title: "grp_home", keys: ["rowOrder", "sources", "maxFavourites", "homeShortcuts"].concat(s.homeCloseApps === true && memory ? ["closeAppsMode"] : [])},
             {title: "grp_inputs", keys: ["inputText"].concat(s.title !== false ? ["inputHeading"] : []).concat(["inputOverflow", "liveInputs"])},
@@ -861,7 +860,7 @@ FocusScope {
     // One setting as the menu shows it: its name, its value's name (or an
     // action's status), and what OK does with it.
     function settingFor(key) {
-        var names = {lang: "set_language", theme: "set_theme", size: "set_size", motion: "set_motion", oledCare: "set_oled_care", raceMusic: "set_race_music", shade: "set_shade", sort: "set_sort",
+        var names = {lang: "set_language", theme: "set_theme", size: "set_size", motion: "set_motion", shade: "set_shade", sort: "set_sort",
                      showHidden: "set_hidden", exitTo: "set_exit", hours: "set_hours", title: "set_title", backup: "set_backup",
                      restore: "set_restore", update: "set_update", beta: "set_beta",
                      place: "set_place", units: "set_units", temperature: "set_temperature", about: "set_about", hints: "set_hints",
@@ -942,10 +941,6 @@ FocusScope {
         } else if (key === "cutTitle") {
             // Faces' own names: not translated.
             list = [{id: "michroma", title: "Michroma"}, {id: "chakra", title: "Chakra Petch"}, {id: "inter", title: "Inter"}];
-        } else if (key === "raceMusic") {
-            // Names of pieces: not translated.
-            for (i=0; i<raceTracks.length; i++) list.push({id: raceTracks[i], title: raceTrackName(raceTracks[i])});
-            list.push({id: "mix", title: t("val_race_mix")}, {id: "off", title: t("val_off")});
         } else if (key === "openMark") {
             list = [{id: "corner", title: t("val_open_corner")}, {id: "bar", title: t("val_open_bar")}, {id: "off", title: t("val_off")}];
         } else if (key === "monoIcons") {
@@ -971,7 +966,7 @@ FocusScope {
             list = [{id: "24", title: t("val_hours_24")}, {id: "12", title: t("val_hours_12")}];
         } else if (key === "title") {
             list = [{id: true, title: t("val_name_show")}, {id: false, title: t("val_name_hide")}];
-        } else if (key === "motion" || key === "oledCare" || key === "shade" || key === "beta" || key === "levelRow" || key === "weatherLeft" || key === "liveInputs") {
+        } else if (key === "motion" || key === "shade" || key === "beta" || key === "levelRow" || key === "weatherLeft" || key === "liveInputs") {
             list = [{id: true, title: t("val_on")}, {id: false, title: t("val_off")}];
         }
         return list;
@@ -1091,19 +1086,9 @@ FocusScope {
         return {
             lang: s.lang === "system" || Strings.languages.indexOf(s.lang) >= 0 ? s.lang : "system",
             // No theme saved: this fork's own look, cut corners in yellow on black.
-            theme: Themes.ids.indexOf(s.theme) >= 0 ? s.theme : "cut_volt",
+            theme: Themes.ids.indexOf(s.theme) >= 0 ? s.theme : "copland_dark",
             size: ["normal", "large", "larger"].indexOf(s.size) >= 0 ? s.size : "normal",
             motion: s.motion !== false,
-            // The screensaver's colours go round the whole wheel; no key keeps it on.
-            oledCare: s.oledCare !== false,
-            // The race's fastest lap, in seconds; 0: none yet.
-            raceBest: typeof s.raceBest === "number" && s.raceBest > 0 ? s.raceBest : 0,
-            // The race's ship, by its team's number (Saver.qml).
-            raceShip: [0, 1, 2, 3, 4].indexOf(s.raceShip) >= 0 ? s.raceShip : 0,
-            // The race's players, their cups and the records (Race.js).
-            raceBook: Race.valid(s.raceBook),
-            // The race's music: one piece, another at each start, or none.
-            raceMusic: raceTracks.concat(["mix", "off"]).indexOf(s.raceMusic) >= 0 ? s.raceMusic : "volt",
             // The shade and the glow behind the row; no key keeps them.
             shade: s.shade !== false,
             sort: ["lg", "az", "used"].indexOf(s.sort) >= 0 ? s.sort : "lg",
@@ -1849,13 +1834,12 @@ FocusScope {
         }
         if (item.action === "closeApps") { runCloseApps(); return; }
         if (item.action === "dark") { startDark(); return; }
-        if (item.action === "saverNow" || item.action === "raceNow") { startSaver(item.action === "raceNow"); return; }
+        if (item.action === "saverNow") { startSaver(); return; }
         if (item.action === "quick") { quickKey = item.id; selected = quickChosen(); return; }
         if (item.action === "quickValue") { quickSet(item.id); return; }
         if (item.action === "apps" || item.action === "system" || item.action === "inputs") {
             page = item.action; selected = 0; return;
         }
-        if (item.id === "cordolo:race") { noteLaunch(item.id); startSaver(true); return; }
         // "tv" is the saved rail identity, not LG's application id. Resolve
         // it here so both the Home panel and overlay launch the real app.
         var launchId = item.kind === "tv" ? "com.webos.app.livetv" : item.type === "usb" ? usbApp() : item.id;
@@ -2020,7 +2004,7 @@ FocusScope {
         noteActivity();
         // Dark screen takes every key; the release ends it, so that no half of
         // the press reaches the app underneath. HOME goes on to its own line.
-        if (dark && !isHomeKey(event.key)) { event.accepted = true; if (!event.isAutoRepeat && !isPointerKey(event.key)) raceKey(event.key, true); return; }
+        if (dark && !isHomeKey(event.key)) { event.accepted = true; return; }
         if (isExit(event.key)) { event.accepted = true; return; }
         if (isHomeKey(event.key)) {
             event.accepted = true;
@@ -2114,7 +2098,7 @@ FocusScope {
     Keys.onReleased: {
         // Not the tail of the press that started it: an infrared remote sends
         // a held OK as several quick presses.
-        if (dark && !isHomeKey(event.key)) { event.accepted = true; if (!event.isAutoRepeat && !isPointerKey(event.key) && !raceKey(event.key, false) && Date.now() - darkSince > 500) endDark("key " + event.key); return; }
+        if (dark && !isHomeKey(event.key)) { event.accepted = true; if (!event.isAutoRepeat && !isPointerKey(event.key) && Date.now() - darkSince > 500) endDark("key " + event.key); return; }
         if (isExit(event.key)) { event.accepted = true; if (!event.isAutoRepeat && foreground) closeHome("back"); return; }
         if (modeKeyHeld === event.key) { event.accepted = true; if (!event.isAutoRepeat) modeKeyHeld = 0; return; }
         if (isHomeKey(event.key)) { event.accepted = true; return; }
@@ -2762,11 +2746,9 @@ FocusScope {
         var out = [], i, item = null;
         if (key === "") {
             out.push({id: "dark", action: "dark", title: t("dark_title"), sub: "", on: false});
-            // The screensaver without waiting for its timer, and its race.
-            if (Config.saver === true) {
+            // The screensaver without waiting for its timer.
+            if (Config.saver === true)
                 out.push({id: "saverNow", action: "saverNow", title: t("quick_saverNow"), sub: "", on: false});
-                out.push({id: "raceNow", action: "raceNow", title: "Cordolo Race", image: "race.png", sub: "", on: false});
-            }
             for (i=0; i<list.length; i++)
                 out.push({id: list[i].key, action: "quick", title: t("quick_" + list[i].key), sub: quickLabel(list[i], list[i].value), on: false});
             return out;
@@ -2873,78 +2855,20 @@ FocusScope {
     // the picture comes back and not the bar. HOME closes the panel as ever.
     property bool dark: false
     property real darkSince: 0
-    // The screensaver (Saver.qml): Dark screen with the race in place of the
-    // black, so it ends the same way, and by moving the pointer too. Started by
+    // The screensaver (Saver.qml): Dark screen with drawings on the
+    // black, so it ends the same way: any button or click. Started by
     // the helper's timer (the window's saver launch), set in the quick panel.
     property bool saverOn: false
     // Set by a window that is still mapped but has lost the remote: nobody sees
     // it, so it need not draw.
     property bool covered: false
-    // How it runs, for the panel log: frames a second, over its first half minute.
-    property string saverRate: ""
-    // now: the race's menu, for the race opened by its name.
-    property bool raceNow: false
-    function startSaver(now) {
-        pickRaceTrack(); raceNow = now === true; saverOn = true; startDark();
-    }
+    function startSaver() { saverOn = true; startDark(); }
     // The TV tells apps of its pointer coming and going as if a key had been
     // pressed, also when the remote only trembles on a table. Nobody pressed
-    // anything: neither the dark screen nor the race ends by it.
+    // anything: the dark screen does not end by it.
     function isPointerKey(key) { return key !== undefined && (key === WebOS.Key_webOS_CursorShow || key === WebOS.Key_webOS_CursorHide); }
     property string darkNote: ""        // what ended the dark screen, for the panel log
     onDarkChanged: if (!dark) saverOn = false
-    onSaverOnChanged: { rater.count = 0; saverRate = saverOn ? "on" : "off"; }
-    // Driving the screensaver's race: OK takes the wheel, then it is the turbo;
-    // left and right steer where the remote has no sensors. True for a key the
-    // race keeps; any other ends the screensaver.
-    readonly property bool racing: race.item !== null && race.item.playing
-    readonly property bool raceOpen: race.item !== null && race.item.engaged    // its menus too
-    readonly property var gameMenu: raceMenus.item
-    readonly property bool raceMenu: gameMenu !== null && gameMenu.open
-    // The helper turns the remote's sensors on (the race asks) and off, and
-    // quiets the picture's own sound meanwhile; it says where the race's are.
-    property string raceSounds: ""
-    onRacingChanged: if (!racing && typeof shell.http === "function") shell.http("/tilt?off")
-    onRaceOpenChanged: { if (raceOpen) askSounds(); else if (typeof shell.http === "function") shell.http("/race?off"); }
-    function askSounds() { if (typeof shell.http === "function") shell.http("/race?on", function(r) { raceSounds = r.sounds ? "file://" + r.sounds : ""; }); }
-    // The helper gives the picture its sound back unless asked again.
-    Timer { interval: 50000; repeat: true; running: shell.raceOpen; onTriggered: shell.askSounds() }
-    // Its pieces of music, as the helper names the files (sounds.js, tracks.js).
-    readonly property var raceTracks: ["volt", "piston", "hyperion", "afterburn"]
-    property string raceTrack: "volt"
-    function raceTrackName(id) { return id.charAt(0).toUpperCase() + id.slice(1); }
-    function pickRaceTrack() {
-        var want = settings.raceMusic, at = raceTracks.indexOf(raceTrack);
-        raceTrack = want !== "mix" ? want : raceTracks[(at + 1 + Math.floor(Math.random()*(raceTracks.length - 1))) % raceTracks.length];
-    }
-    // Up and down while driving: the next piece, kept as the setting.
-    function turnRaceTrack(step) {
-        var at = raceTracks.indexOf(raceTrack), n = raceTracks.length;
-        raceTrack = raceTracks[at < 0 ? 0 : (at + step + n) % n];
-        setSetting("raceMusic", raceTrack);
-        race.item.tell("\u266a " + raceTrackName(raceTrack));
-    }
-    function raceKey(key, down) {
-        if (!saverOn || !race.item) return false;
-        var side = key === Qt.Key_Left ? -1 : key === Qt.Key_Right ? 1 : 0;
-        // The game: its menu has every key; in a race BACK is the pause. BACK counts
-        // when let go, or what it leads to would get the rest of it.
-        if (raceMenu) {
-            if (isBack(key)) { if (!down) raceMenus.item.key(0, 0, false, true); }
-            else if (down && Date.now() - darkSince > 500) raceMenus.item.key(key === Qt.Key_Up ? -1 : key === Qt.Key_Down ? 1 : 0, side, isOk(key), false);
-            return side !== 0 || isOk(key) || isBack(key) || key === Qt.Key_Up || key === Qt.Key_Down;
-        }
-        if (racing && race.item.mode !== "" && isBack(key)) { if (!down) race.item.pause(); return true; }
-        if (isOk(key)) { if (!down || racing || Date.now() - darkSince > 500) race.item.press(down); return true; }
-        // The teams: left and right, then OK; the music: up and down. Any other key leaves, as ever.
-        if (race.item.choosing && side !== 0) { if (down) race.item.turnShip(side); return true; }
-        if (race.item.choosing && (key === Qt.Key_Up || key === Qt.Key_Down)) { if (down) { race.item.choseAt = race.item.now; turnRaceTrack(key === Qt.Key_Up ? -1 : 1); } return true; }
-        if (!racing) return false;
-        if (side !== 0) race.item.arrows = down ? side : 0;
-        if (side !== 0) race.item.busyAt = race.item.now;
-        if (down && (key === Qt.Key_Up || key === Qt.Key_Down)) { race.item.busyAt = race.item.now; turnRaceTrack(key === Qt.Key_Up ? -1 : 1); }
-        return side !== 0 || key === Qt.Key_Up || key === Qt.Key_Down;
-    }
     function startDark() { darkSince = Date.now(); dark = true; }
     function endDark(why) { if (dark && foreground) { darkNote = why + " after " + Math.round((Date.now() - darkSince)/1000) + " s"; closeHome("back"); } }
 
@@ -3054,6 +2978,25 @@ FocusScope {
             onClicked: { shell.noteActivity(); if (shell.backgroundClosable()) shell.closeHome("pointer"); }
         }
 
+        // Copland: one menu bar across the top, as on a Mac, with the mark, the
+        // weather and the status in it in place of a chip for each.
+        Rectangle {
+            id: menuBar
+            objectName: "menuBar"
+            visible: shell.platinum
+            width: parent.width; height: Math.max(shell.px(52), statusRow.height + shell.px(14), weatherRow.height + shell.px(14))
+            color: shell.surface
+            Rectangle { width: parent.width; height: shell.edgeWidth; color: shell.theme.light || "transparent" }
+            Rectangle { y: parent.height - 2*shell.edgeWidth; width: parent.width; height: shell.edgeWidth; color: shell.theme.dark || "transparent" }
+            Rectangle { y: parent.height - shell.edgeWidth; width: parent.width; height: shell.edgeWidth; color: shell.theme.surfaceEdge }
+            Image {
+                id: coplandMark
+                objectName: "coplandMark"
+                x: shell.px(28); anchors.verticalCenter: parent.verticalCenter
+                width: 16*Math.max(1, shell.px(2)); height: width; smooth: false; source: shell.platinum ? "copland/mark.png" : ""
+            }
+        }
+
         // Status: what is underneath, the weather, then the clock (each can be
         // hidden), on a chip like the input pills, so it reads over any
         // picture without shading the screen.
@@ -3061,11 +3004,11 @@ FocusScope {
             id: status
             readonly property bool showApp: shell.settings.nowApp && nowTitle !== ""
             visible: showApp || shell.weatherInBar || shell.settings.clock || shell.statsText.length > 0
-            anchors.right: parent.right; anchors.rightMargin: shell.margin; y: shell.px(32)
-            width: Math.round(statusRow.width + shell.px(48)); height: Math.max(shell.px(56), statusRow.height + shell.px(22)); radius: shell.round(18)
-            color: shell.cut ? "transparent" : shell.surface; border.width: shell.cut ? 0 : shell.edgeWidth; border.color: shell.theme.surfaceEdge
+            objectName: "statusChip"
+            anchors.right: parent.right; anchors.rightMargin: shell.platinum ? shell.px(4) : shell.margin; y: shell.platinum ? 0 : shell.px(32)
+            width: Math.round(statusRow.width + shell.px(48)); height: shell.platinum ? menuBar.height : Math.max(shell.px(56), statusRow.height + shell.px(22)); radius: shell.round(18)
+            color: shell.cut || shell.platinum ? "transparent" : shell.surface; border.width: shell.cut || shell.platinum ? 0 : shell.edgeWidth; border.color: shell.theme.surfaceEdge
             CutBox { visible: shell.cut; built: shell.cut; anchors.fill: parent; color: shell.surface }
-            Loader { active: shell.platinum; anchors.fill: parent; sourceComponent: relief }
             Row {
                 id: statusRow
                 anchors.centerIn: parent; spacing: shell.px(18)
@@ -3122,11 +3065,10 @@ FocusScope {
             id: weatherChip
             objectName: "weatherChip"
             visible: shell.weatherShown && shell.weatherLeft && shell.page !== "settings"
-            x: shell.margin; y: shell.px(32)
-            width: Math.round(weatherRow.width + shell.px(48)); height: Math.max(shell.px(56), weatherRow.height + shell.px(22)); radius: shell.round(18)
-            color: shell.cut ? "transparent" : shell.surface; border.width: shell.cut ? 0 : shell.edgeWidth; border.color: shell.theme.surfaceEdge
+            x: shell.platinum ? coplandMark.x + coplandMark.width : shell.margin; y: shell.platinum ? 0 : shell.px(32)
+            width: Math.round(weatherRow.width + shell.px(48)); height: shell.platinum ? menuBar.height : Math.max(shell.px(56), weatherRow.height + shell.px(22)); radius: shell.round(18)
+            color: shell.cut || shell.platinum ? "transparent" : shell.surface; border.width: shell.cut || shell.platinum ? 0 : shell.edgeWidth; border.color: shell.theme.surfaceEdge
             CutBox { visible: shell.cut; built: shell.cut; anchors.fill: parent; color: shell.surface }
-            Loader { active: shell.platinum; anchors.fill: parent; sourceComponent: relief }
             Row {
                 id: weatherRow
                 anchors.centerIn: parent; spacing: shell.px(12)
@@ -5088,62 +5030,17 @@ FocusScope {
             opacity: 0
         }
         Loader {
-            id: race
+            id: saverView
             anchors.fill: parent
             active: shell.saverOn
             source: active ? "Saver.qml" : ""
             onLoaded: {
-                var own = {cut_volt: "#7C8798", cut_ice: "#3F63D8", cut_flare: "#A98F7C", copland: "#CCCCFF", copland_dark: "#CCCCFF"}[shell.settings.theme], a = Qt.darker(shell.theme.focus, 1);
-                // The theme's accent, bright enough to be seen as a line on black.
-                item.accent = Qt.hsva(Math.max(0, a.hsvHue), a.hsvSaturation, Math.max(0.9, a.hsvValue), 1);
-                item.second = own || "#7C8798";
-                // The theme's own face, as its big names have it.
-                item.fontName = Qt.binding(function() { return shell.titleFont; });
-                item.wideFace = Qt.binding(function() { return shell.cut && shell.titleFont !== shell.fontName && shell.cutTitle === "michroma"; });
-                item.capitals = shell.cut;
-                item.source = typeof shell.helper === "string" ? shell.helper + "/tilt" : "";
-                item.sounds = Qt.binding(function() { return shell.raceSounds; });
-                item.track = Qt.binding(function() { return shell.raceTrack; });
-                item.playHint = shell.t("race_play"); 
-                item.controls = Qt.binding(function() {
-                    var armed = item && (item.menuOn || item.mode === "race"), game = item && (item.menuOn || item.mode !== "");
-                    return [[shell.t("race_key_tilt") + " / \u25c0 \u25b6", shell.t("race_do_steer")], [shell.t("race_key_hold"), "Turbo"]].concat(armed ? [["OK", Race.word("fire", shell.lang)]] : [], [
-                            ["\u25b2 \u25bc", shell.t("race_do_music") + ": " + (shell.raceTrack === "off" ? shell.t("val_off") : shell.raceTrackName(shell.raceTrack))],
-                            [shell.t("race_key_back"), game ? Race.word("pause", shell.lang) : shell.t("race_do_leave")]]);
-                });
-                item.ship = shell.settings.raceShip;
-                item.barNames = [shell.t("race_speed"), shell.t("race_grip"), "Turbo", shell.t("race_armour")]; item.chooseHint = shell.t("race_choose");
-                item.chosen.connect(function(n) { setSetting("raceShip", n); });
-                item.best = shell.settings.raceBest;
-                item.lapped.connect(function(s) { if (!(item.best > 0) || s < item.best) { item.best = s; setSetting("raceBest", Math.round(s*100)/100); } });
-                item.care = Qt.binding(function() { return shell.settings.oledCare !== false; });
+                // Charcoal where the TV has it, in any theme.
+                item.fontName = Qt.binding(function() { return charcoal.status === FontLoader.Ready ? charcoal.name : shell.fontName; });
+                item.heavy = Qt.binding(function() { return charcoal.status !== FontLoader.Ready; });
                 item.clock = Qt.binding(function() { return shell.clock; });
                 item.day = Qt.binding(function() { return shell.nowTime.toLocaleDateString(Qt.locale(shell.lang === "pt_br" ? "pt_BR" : shell.lang), "dddd d MMMM"); });
             }
-        }
-        // The game's menus and instruments, over the race.
-        Loader {
-            id: raceMenus
-            anchors.fill: parent
-            active: shell.saverOn && shell.raceNow && race.item !== null
-            source: active ? "RaceMenu.qml" : ""
-            onLoaded: {
-                item.lang = Qt.binding(function() { return shell.lang; });
-                item.musicName = Qt.binding(function() { return shell.raceTrack === "off" ? shell.t("val_off") : shell.raceTrackName(shell.raceTrack); });
-                item.book = shell.settings.raceBook;
-                item.kept.connect(function(b) { setSetting("raceBook", b); });
-                item.music.connect(function(step) { turnRaceTrack(step); });
-                item.raced.connect(function(piece) { if (shell.settings.raceMusic === "mix") shell.raceTrack = piece; });
-                item.quitted.connect(function() { endDark("race menu"); });
-                item.game = race.item;
-                item.start();
-            }
-        }
-        Timer {
-            id: rater
-            property int count: 0
-            interval: 5000; repeat: true; running: shell.saverOn && count < 6
-            onTriggered: if (race.item) { count++; shell.saverRate = count + ": " + (race.item.frames/5).toFixed(1) + " a second, " + race.item.late + " late, screen " + Math.round(1/race.item.period) + " Hz"; race.item.frames = 0; race.item.late = 0; }
         }
         SequentialAnimation {
             running: shell.dark && !shell.saverOn
@@ -5154,12 +5051,8 @@ FocusScope {
         MouseArea {
             anchors.fill: parent; enabled: shell.dark; hoverEnabled: true; cursorShape: Qt.BlankCursor
             acceptedButtons: Qt.AllButtons
-            // On the screensaver the pointer's button is OK: it takes the wheel.
-            onClicked: if (!shell.saverOn && Date.now() - shell.darkSince > 500) shell.endDark("click")
-            onPressed: if (shell.saverOn) shell.raceKey(Qt.Key_Return, true)
-            onReleased: if (shell.saverOn) shell.raceKey(Qt.Key_Return, false)
-            onCanceled: if (shell.saverOn) shell.raceKey(Qt.Key_Return, false)
-            onWheel: { wheel.accepted = true; if (shell.raceMenu && wheel.angleDelta.y !== 0) raceMenus.item.key(wheel.angleDelta.y > 0 ? -1 : 1, 0, false, false); }
+            onClicked: if (Date.now() - shell.darkSince > 500) shell.endDark("click")
+            onWheel: wheel.accepted = true
         }
     }
 }

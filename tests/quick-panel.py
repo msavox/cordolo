@@ -74,40 +74,19 @@ for W,H in [(1920,1080),(1280,720)]:
    home(selected=8,lang=lang,size='larger');key(U);give(rp.QUICK);rp.wait(30)
    ok(all(x and not x.startswith(('quick_','snd_','pic_','dark_')) for x in js('shell.quickTiles.map(function(x){return x.title;})')),lang)
   v.close()
- # With the helper: the screensaver at once, and its race at the wheel.
+ # With the helper: the screensaver at once: a clock inside the screen, ended by any button.
  with tempfile.TemporaryDirectory() as tmp:
   d=Path(tmp);rp.panel(d)
   with (d/'Config.js').open('a') as f:f.write('\nvar saver = true;\n')
   (d/'main.qml').write_text((rp.MAIN%(W,H)).rstrip()[:-1]+'function evaluate(code) { return JSON.stringify(eval(code)) || "null"; }\n}\n')
   v=QQuickView();v.engine().setOfflineStoragePath(str(d/'storage'));v.setSource(QUrl.fromLocalFile(str(d/'main.qml')));assert v.status()==QQuickView.Ready,v.errors();v.show();rp.wait(150);root=v.rootObject()
   def js(code):return json.loads(root.evaluate(code))
-  for steps,racing in ((1,False),(2,True)):
-   root.scene(json.dumps(dict(page='home',selected=2,nowId='com.webos.app.hdmi2',favs=[x[0] for x in rp.APPS[:7]],inputs=rp.inputs(rp.INPUTS),settings={'lang':'en','motion':False})))
-   js('shell.ready=true');root.focusPanel();rp.wait(40);QTest.keyClick(v,U);rp.wait(60)
-   ok(js('shell.quickTiles.slice(0,3).map(function(x){return x.title;})')==['Dark screen','Start screensaver','Cordolo Race'])
-   for k in range(steps):QTest.keyClick(v,R);rp.wait(20)
-   QTest.keyClick(v,OK);rp.wait(800)
-   ok(js('[shell.saverOn,shell.racing,shell.raceNow]')==[True,False,racing],js('[shell.page,shell.selected,shell.saverOn,shell.racing]'))
-   if racing:
-    # The game, with keys alone: a name the first time, then a single race from its menu.
-    ok(js('shell.quickTiles[2].image')=='race.png')
-    m=lambda code:js('(function(m,g){return '+code+';})(shell.gameMenu,shell.gameMenu&&shell.gameMenu.game)')
-    def press(*keys):
-     for k in keys:QTest.keyClick(v,k);rp.wait(30)
-    ok(m('[m.page,m.at,g.menuOn]')==['name',0,True]);press(OK,R,OK,D,D,D,*[R]*7,OK)
-    ok(m('[m.page,m.me.name]')==['main','AB'] and js('shell.settings.raceBook.players[0].name')=='AB',m('[m.page,m.typed,m.at]'))
-    press(D,OK);ok(m('m.page')=='circuits');press(D,D,R);ok(m('[m.lines[m.at].id,g.course.id]')==['vesuvio-r']*2,m('[m.lines[m.at].id,g.course.id]'))
-    press(OK,D,OK);ok(m('[m.page,g.choosing,m.book.level]')==['team',True,1]);rp.wait(400);ok(root.findChild(QObject,'helpCard').property('visible') and root.findChild(QObject,'teamCard').property('visible'))
-    press(L,L,U,D);ok(js('[shell.raceTrack,shell.racing,shell.saverOn]')==['volt',False,True])
-    press(OK);ok(js('shell.racing') and m('[g.mode,g.ship,g.laps,m.me.ship]')==['race',3,4,3] and m('g.lights')>0,m('[g.mode,g.ship,g.laps,g.lights]'))
-    press(D);ok(js('[shell.raceTrack,shell.settings.raceMusic]')==['piston','piston']);press(U,U);ok(js('shell.raceTrack')=='afterburn')
-    # A weapon: a short OK uses it; BACK is the pause, and goes back to the race.
-    m('[g.goAt=g.lapStart=g.now-9,g.held=4]');press(OK);ok(m('g.held===0 && g.shieldTill>g.now'))
-    press(BACK);ok(m('[g.paused,m.page,m.open]')==[True,'pause',True] and js('shell.saverOn'));press(BACK);ok(m('[g.paused,m.open,g.playing]')==[False,False,True] and js('shell.saverOn'))
-    # The line: arrival, records, and the same race again.
-    m('[g.lapNo=3,g.lapTimes=[31,30,32],g.prog=4*g.course.lap-1,g.speed=200]');rp.wait(300)
-    ok(m('[m.page,g.playing,m.result.rows.length]')==['result',False,5] and js('shell.settings.raceBook.records["vesuvio-r"].lap[0].name')=='AB',m('[m.page,g.playing]'))
-    press(OK);ok(m('m.page')=='result','a key meant for the race');rp.wait(1300);press(D,OK);ok(m('m.page')=='main');press(BACK);rp.wait(200);ok(js('shell.darkNote').startswith('race menu'),js('shell.darkNote'))
-   js('shell.dark=false');rp.wait(60)
+  root.scene(json.dumps(dict(page='home',selected=2,nowId='com.webos.app.hdmi2',favs=[x[0] for x in rp.APPS[:7]],inputs=rp.inputs(rp.INPUTS),settings={'lang':'en','motion':False})))
+  js('shell.ready=true');root.focusPanel();rp.wait(40);QTest.keyClick(v,U);rp.wait(60)
+  ok(js('shell.quickTiles.slice(0,2).map(function(x){return x.title;})')==['Dark screen','Start screensaver'])
+  QTest.keyClick(v,R);rp.wait(20);QTest.keyClick(v,OK);rp.wait(800);ok(js('[shell.saverOn,shell.dark]')==[True,True])
+  face=root.findChild(QObject,'saverFace');ok(face is not None and face.property('width')>100)
+  ok(0<=face.property('x')<=W-face.property('width') and 0<=face.property('y')<=H-face.property('height'))
+  QTest.keyClick(v,OK);rp.wait(200);ok(js('shell.darkNote').startswith('key '),js('shell.darkNote'))
   v.close()
 print('ok',count)

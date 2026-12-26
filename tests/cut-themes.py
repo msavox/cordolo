@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
   k.setdefault('favs',[x[0] for x in rp.APPS[:3]]);k.setdefault('inputs',rp.inputs(rp.INPUTS));k.setdefault('page','home')
   root.scene(json.dumps(k));rp.wait(200)
  # No theme saved, or one that is not known: Volt, with the squared title.
- ok(js('shell.validSettings({}).theme')=='cut_volt' and js('shell.validSettings({theme:"nope"}).theme')=='cut_volt')
+ ok(js('shell.validSettings({}).theme')=='copland_dark' and js('shell.validSettings({theme:"nope"}).theme')=='copland_dark')
  ok(js('shell.validSettings({theme:"default"}).theme')=='default','a saved theme is kept')
  ok(js('shell.validSettings({}).cutTitle')=='michroma' and js('shell.validSettings({cutTitle:"x"}).cutTitle')=='michroma')
  for f in ['michroma','chakra','inter']:ok(js('shell.validSettings({cutTitle:"%s"}).cutTitle'%f)==f)
