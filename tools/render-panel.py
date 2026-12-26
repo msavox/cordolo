@@ -51,6 +51,8 @@ INPUTS_SMALL = [("Blu-ray Player", True), ("", False)]
 EXTRA_INPUTS = [{"id": "com.webos.app.externalinput.av1", "title": "AV 1", "label": "", "cec": "", "name": "", "present": False, "type": "av"}]
 USB = [{"id": "usb:usb_1", "deviceId": "usb_1", "title": "USB 1", "label": "SanDisk", "cec": "", "name": "SanDisk", "present": True, "type": "usb"}]
 
+CHARCOAL = ""   # --charcoal: Copland's own face, which is not shipped
+
 MAIN = '''import QtQuick
 Item {
     width: %d; height: %d
@@ -115,6 +117,8 @@ def live(spec, on):
 def panel(app_dir):
     """The panel as a desktop Qt 6 can load it, plus Config.js and app icons."""
     q = (ROOT / "ui/Launcher.qml").read_text()
+    if CHARCOAL:
+        q = q.replace("file:///var/lib/webosbrew/rawin-launcher-fonts/Charcoal.ttf", Path(CHARCOAL).resolve().as_uri())
     q = q.replace("import QtGraphicalEffects 1.0\n", "import Qt5Compat.GraphicalEffects\n")
     q = q.replace("import WebOSServices 1.0\n", "").replace("import WebOS.Global 1.0\n", 'import "WebOS.js" as WebOS\n')
     q = q.replace(FONTS, (ROOT / "ui/fonts").as_uri() + "/")
@@ -168,7 +172,10 @@ def main():
     parser.add_argument("--out", default=str(ROOT / "dist/render"), help="output directory (default: dist/render)")
     parser.add_argument("--theme", default="default", help="a theme id from ui/Themes.js")
     parser.add_argument("--only", default="", help="scene names to draw, separated by commas (default: all)")
+    parser.add_argument("--charcoal", default="", help="a Charcoal font file, for the Copland themes")
     args = parser.parse_args()
+    global CHARCOAL
+    CHARCOAL = args.charcoal
     w, h = (int(v) for v in args.size.split("x"))
     app = QGuiApplication(sys.argv)
     out = Path(args.out)

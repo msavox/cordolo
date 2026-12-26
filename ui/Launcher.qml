@@ -404,6 +404,22 @@ FocusScope {
     // Themes with cut corners (shape "cut"): tiles, pills and shortcuts are
     // CutBox shapes instead of rounded rectangles.
     readonly property bool cut: theme.shape === "cut"
+    // Copland (shape "platinum"): nearly square faces with a black outline and
+    // a relief inside it, drawn by the component relief.
+    readonly property bool platinum: theme.shape === "platinum"
+    readonly property int edgeWidth: platinum ? Math.max(1, px(2)) : 1
+    // The radius of a rounded box in the theme: as drawn, or Platinum's small one.
+    function round(v) { return platinum ? Math.min(px(v), px(5)) : px(v); }
+    // Copland's own face, Charcoal, is Apple's and is not shipped: it is used,
+    // everywhere, on a TV that has the file (docs/themes.md); otherwise Inter.
+    // It has one weight and its own spacing, so neither bold nor tightening.
+    readonly property bool macFace: platinum && charcoal.status === FontLoader.Ready
+    // On the bars at the top, which are light in Copland and dark elsewhere.
+    readonly property string barHeading: theme.barHeading || theme.heading
+    readonly property string barText: theme.barText || theme.text
+    readonly property string barHint: theme.barHint || theme.hint
+    // The accent as a drawing on a tile.
+    readonly property string chipAccent: theme.chipAccent || theme.ring
     readonly property bool greyIcons: mono && theme.colourApps !== true
     // The setting "Monochrome icons": the app icons redrawn in two tones, the
     // colour of the tiles beside them (chip) and the theme's accent, as Android's themed icons are. An
@@ -433,7 +449,7 @@ FocusScope {
     // The drawings on tiles that are not app icons (the shortcuts and System
     // tiles, an input's icon, TV): the tile's ink, or the accent while the
     // setting "Monochrome icons" is on, so they match the app icons.
-    readonly property string glyphInk: monoIcons === "duo" || monoIcons === "balanced" ? theme.ring : theme.ink
+    readonly property string glyphInk: monoIcons === "duo" || monoIcons === "balanced" ? chipAccent : theme.ink
     readonly property string ink2: theme.ink2
     readonly property string ink3: theme.ink3
     readonly property string surface: theme.surface   // chips over the picture (status)
@@ -441,7 +457,7 @@ FocusScope {
     readonly property string chipEdge: theme.chipEdge
     readonly property string neutral: theme.neutral
     readonly property string warning: theme.warning
-    readonly property string fontName: inter.status === FontLoader.Ready ? inter.name : medium.name
+    readonly property string fontName: macFace ? charcoal.name : inter.status === FontLoader.Ready ? inter.name : medium.name
     // The layout is drawn for 1920×1080 and scaled to the panel's real size:
     // the TV's UI runs at 1280×720 on HD sets and at 1920×1080 on FHD and UHD
     // ones (the TV scales it up to the panel). u is that scale; every length
@@ -610,6 +626,7 @@ FocusScope {
     // turning into a circle. Rail tiles as tall as the pills (onRail) take
     // the pills' rounding exactly.
     function tileCorner(size, onRail) {
+        if (platinum) return px(5);
         if (onRail && size <= iconLevel) return px(18);
         if (size >= px(64)) return Math.min(px(30), Math.round(px(18) + (size - px(64))*12/56));
         return Math.round(size*18/64);
@@ -688,6 +705,7 @@ FocusScope {
     FontLoader { id: interBold; source: "file:///var/lib/webosbrew/rawin-launcher/current/fonts/Inter-Bold.ttf" }
     FontLoader { id: medium; source: "file:///usr/share/fonts/MuseoSans-Medium.ttf" }
     // Cut themes: the name above the row in a squared, technical face.
+    FontLoader { id: charcoal; source: "file:///var/lib/webosbrew/rawin-launcher-fonts/Charcoal.ttf" }
     FontLoader { id: michroma; source: "file:///var/lib/webosbrew/rawin-launcher/current/fonts/Michroma-Regular.ttf" }
     FontLoader { id: chakra; source: "file:///var/lib/webosbrew/rawin-launcher/current/fonts/ChakraPetch-Bold.ttf" }
 
@@ -3044,9 +3062,10 @@ FocusScope {
             readonly property bool showApp: shell.settings.nowApp && nowTitle !== ""
             visible: showApp || shell.weatherInBar || shell.settings.clock || shell.statsText.length > 0
             anchors.right: parent.right; anchors.rightMargin: shell.margin; y: shell.px(32)
-            width: Math.round(statusRow.width + shell.px(48)); height: Math.max(shell.px(56), statusRow.height + shell.px(22)); radius: shell.px(18)
-            color: shell.cut ? "transparent" : shell.surface; border.width: shell.cut ? 0 : 1; border.color: shell.theme.surfaceEdge
+            width: Math.round(statusRow.width + shell.px(48)); height: Math.max(shell.px(56), statusRow.height + shell.px(22)); radius: shell.round(18)
+            color: shell.cut ? "transparent" : shell.surface; border.width: shell.cut ? 0 : shell.edgeWidth; border.color: shell.theme.surfaceEdge
             CutBox { visible: shell.cut; built: shell.cut; anchors.fill: parent; color: shell.surface }
+            Loader { active: shell.platinum; anchors.fill: parent; sourceComponent: relief }
             Row {
                 id: statusRow
                 anchors.centerIn: parent; spacing: shell.px(18)
@@ -3055,7 +3074,7 @@ FocusScope {
                     visible: shell.statsText.length > 0; spacing: shell.px(16); anchors.verticalCenter: parent.verticalCenter
                     Repeater {
                         model: shell.statsText
-                        Text { text: modelData; font.family: shell.fontName; font.pixelSize: shell.pt(17); color: shell.theme.hint; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: modelData; font.family: shell.fontName; font.pixelSize: shell.pt(17); color: shell.barHint; anchors.verticalCenter: parent.verticalCenter }
                     }
                 }
                 Rectangle { visible: shell.statsText.length > 0 && (status.showApp || shell.weatherInBar || shell.settings.clock); width: 1; height: shell.pt(20); color: shell.theme.divider; anchors.verticalCenter: parent.verticalCenter }
@@ -3068,7 +3087,7 @@ FocusScope {
                     // TV, and a metrics object there misses a change of the text size.
                     Text { id: nowTwin; visible: false; text: nowTitle; font.family: shell.fontName; font.pixelSize: shell.pt(19) }
                     Text {
-                        text: nowTitle; font.family: shell.fontName; font.pixelSize: shell.pt(19); color: shell.theme.text; anchors.verticalCenter: parent.verticalCenter
+                        text: nowTitle; font.family: shell.fontName; font.pixelSize: shell.pt(19); color: shell.barText; anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(Math.ceil(nowTwin.implicitWidth) + 1, shell.px(480)); elide: Text.ElideRight
                     }
                 }
@@ -3078,7 +3097,7 @@ FocusScope {
                     Canvas {
                         property int box: shell.pt(30)
                         property string kind: shell.weatherKind(shell.weather)
-                        property string stroke: shell.theme.text
+                        property string stroke: shell.barText
                         width: box; height: box; anchors.verticalCenter: parent.verticalCenter
                         onKindChanged: requestPaint()
                         onStrokeChanged: requestPaint()
@@ -3090,10 +3109,10 @@ FocusScope {
                             shell.drawWeather(c, kind);
                         }
                     }
-                    Text { text: shell.weatherTemp + "°"; font.family: shell.fontName; font.pixelSize: shell.pt(21); color: shell.theme.text; anchors.verticalCenter: parent.verticalCenter }
+                    Text { text: shell.weatherTemp + "°"; font.family: shell.fontName; font.pixelSize: shell.pt(21); color: shell.barText; anchors.verticalCenter: parent.verticalCenter }
                 }
                 Rectangle { visible: shell.weatherInBar && shell.settings.clock; width: 1; height: shell.pt(20); color: shell.theme.divider; anchors.verticalCenter: parent.verticalCenter }
-                Text { visible: shell.settings.clock; text: clock; font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(26); font.letterSpacing: -0.4*shell.u; color: shell.theme.heading; anchors.verticalCenter: parent.verticalCenter }
+                Text { visible: shell.settings.clock; text: clock; font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(26); font.letterSpacing: shell.macFace ? 0 : -0.4*shell.u; color: shell.barHeading; anchors.verticalCenter: parent.verticalCenter }
             }
         }
 
@@ -3104,16 +3123,17 @@ FocusScope {
             objectName: "weatherChip"
             visible: shell.weatherShown && shell.weatherLeft && shell.page !== "settings"
             x: shell.margin; y: shell.px(32)
-            width: Math.round(weatherRow.width + shell.px(48)); height: Math.max(shell.px(56), weatherRow.height + shell.px(22)); radius: shell.px(18)
-            color: shell.cut ? "transparent" : shell.surface; border.width: shell.cut ? 0 : 1; border.color: shell.theme.surfaceEdge
+            width: Math.round(weatherRow.width + shell.px(48)); height: Math.max(shell.px(56), weatherRow.height + shell.px(22)); radius: shell.round(18)
+            color: shell.cut ? "transparent" : shell.surface; border.width: shell.cut ? 0 : shell.edgeWidth; border.color: shell.theme.surfaceEdge
             CutBox { visible: shell.cut; built: shell.cut; anchors.fill: parent; color: shell.surface }
+            Loader { active: shell.platinum; anchors.fill: parent; sourceComponent: relief }
             Row {
                 id: weatherRow
                 anchors.centerIn: parent; spacing: shell.px(12)
                 Canvas {
                     property int box: shell.pt(30)
                     property string kind: shell.weatherKind(shell.weather)
-                    property string stroke: shell.theme.text
+                    property string stroke: shell.barText
                     width: box; height: box; anchors.verticalCenter: parent.verticalCenter
                     onKindChanged: requestPaint()
                     onStrokeChanged: requestPaint()
@@ -3125,13 +3145,13 @@ FocusScope {
                         shell.drawWeather(c, kind);
                     }
                 }
-                Text { text: shell.weatherTemp + "°"; font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(26); color: shell.theme.heading; anchors.verticalCenter: parent.verticalCenter }
+                Text { text: shell.weatherTemp + "°"; font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(26); color: shell.barHeading; anchors.verticalCenter: parent.verticalCenter }
                 Rectangle { visible: weatherPlaceName.visible; width: 1; height: shell.pt(20); color: shell.theme.divider; anchors.verticalCenter: parent.verticalCenter }
                 Text {
                     id: weatherPlaceName
                     visible: text !== ""; text: shell.weather && shell.weather.place ? String(shell.weather.place) : ""
                     width: Math.min(implicitWidth, shell.px(360)); elide: Text.ElideRight
-                    font.family: shell.fontName; font.pixelSize: shell.pt(21); color: shell.theme.text; anchors.verticalCenter: parent.verticalCenter
+                    font.family: shell.fontName; font.pixelSize: shell.pt(21); color: shell.barText; anchors.verticalCenter: parent.verticalCenter
                 }
             }
         }
@@ -3186,7 +3206,7 @@ FocusScope {
                 width: parent.width; anchors.baseline: heroBase.top
                 visible: shell.showTitle
                 text: shell.cut ? shell.hero.title.toUpperCase() : shell.hero.title; elide: Text.ElideRight
-                font.family: shell.titleFont; font.bold: !shell.cut || shell.cutTitle !== "michroma"; font.pixelSize: shell.pt(shell.titleSize); font.letterSpacing: (shell.cut ? (shell.cutTitle === "michroma" ? 1 : 3) : -1.8)*shell.u; color: shell.theme.heading; style: Text.Raised; styleColor: shell.theme.headingShadow
+                font.family: shell.titleFont; font.bold: !shell.macFace && (!shell.cut || shell.cutTitle !== "michroma"); font.pixelSize: shell.pt(shell.titleSize); font.letterSpacing: (shell.cut ? (shell.cutTitle === "michroma" ? 1 : 3) : shell.macFace ? 0 : -1.8)*shell.u; color: shell.theme.heading; style: Text.Raised; styleColor: shell.theme.headingShadow
             }
             Text {
                 y: shell.px(174); width: parent.width; elide: Text.ElideRight
@@ -3220,7 +3240,7 @@ FocusScope {
                                 Rectangle {
                                     readonly property string colour: modelData.colour
                                     readonly property color fill: colour === "red" ? shell.keyRed : colour === "yellow" ? shell.keyYellow : "transparent"
-                                    width: keyLabel.implicitWidth+shell.px(shell.cut ? 20 : 14); height: shell.pt(24); radius: shell.px(7)
+                                    width: keyLabel.implicitWidth+shell.px(shell.cut ? 20 : 14); height: shell.pt(24); radius: shell.round(7)
                                     color: shell.cut ? "transparent" : fill
                                     border.width: colour || shell.cut ? 0 : Math.max(1, 1.5*shell.u); border.color: shell.theme.keyEdge
                                     // Cut themes: a small cut box, outlined for a plain key, filled for a colour key.
@@ -3232,7 +3252,7 @@ FocusScope {
                                     Text {
                                         id: keyLabel; anchors.centerIn: parent; text: shell.cut ? String(modelData.label).toUpperCase() : modelData.label
                                         font.letterSpacing: shell.cut ? 1.2*shell.u : 0
-                                        font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(12)
+                                        font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(12)
                                         color: parent.colour === "red" ? (shell.whiteKeys ? "#000000" : "#ffffff") : parent.colour === "yellow" ? (shell.whiteKeys ? "#000000" : "#1d1a12") : shell.theme.keyLabel
                                     }
                                 }
@@ -3244,6 +3264,23 @@ FocusScope {
                         font.pixelSize: shell.pt(shell.cut ? 13 : 15); font.letterSpacing: shell.cut ? 1.8*shell.u : 0; color: shell.theme.hint; anchors.verticalCenter: parent.verticalCenter
                     }
                 }
+            }
+        }
+
+        // Copland: the relief inside a face's outline, light at the top and
+        // left, shade at the bottom and right; "lit" on the Loader: focused.
+        Component {
+            id: relief
+            Item {
+                objectName: "relief"
+                readonly property bool lit: parent && parent.lit === true
+                readonly property int t: shell.edgeWidth
+                readonly property color light: (lit ? shell.theme.focusLight : shell.theme.light) || "transparent"
+                readonly property color dark: (lit ? shell.theme.focusDark : shell.theme.dark) || "transparent"
+                Rectangle { x: 2*parent.t; y: parent.t; width: parent.width - 4*parent.t; height: parent.t; color: parent.light }
+                Rectangle { x: parent.t; y: 2*parent.t; width: parent.t; height: parent.height - 4*parent.t; color: parent.light }
+                Rectangle { x: 2*parent.t; y: parent.height - 2*parent.t; width: parent.width - 4*parent.t; height: parent.t; color: parent.dark }
+                Rectangle { x: parent.width - 2*parent.t; y: 2*parent.t; width: parent.t; height: parent.height - 4*parent.t; color: parent.dark }
             }
         }
 
@@ -3277,12 +3314,13 @@ FocusScope {
                 // Monochrome icons: the tile is drawn as the shortcut and input
                 // tiles are, their colour with their outline (none while
                 // focused, as theirs), and the icon sits inside the outline.
-                readonly property int outline: shell.monoIcons !== "off" && !chosen ? (shell.cut ? shell.px(2) : 1) : 0
+                readonly property int outline: shell.platinum ? shell.px(6) : shell.monoIcons !== "off" && !chosen ? (shell.cut ? shell.px(2) : 1) : 0
                 Rectangle {
                     visible: !shell.cut; anchors.fill: parent; radius: cell.corner
-                    color: shell.monoIcons === "off" ? shell.theme.tile : cell.chosen ? shell.theme.focus : shell.chip
-                    border.width: cell.outline; border.color: shell.chipEdge
+                    color: shell.monoIcons === "off" && !shell.platinum ? shell.theme.tile : cell.chosen ? shell.theme.focus : shell.chip
+                    border.width: shell.platinum ? shell.edgeWidth : cell.outline; border.color: shell.chipEdge
                 }
+                Loader { active: shell.platinum; anchors.fill: parent; property bool lit: cell.chosen; sourceComponent: relief }
                 CutBox {
                     built: shell.cut; visible: shell.cut; anchors.fill: parent
                     color: shell.monoIcons === "off" ? shell.theme.tile : cell.chosen ? shell.theme.focus : shell.chip
@@ -3291,7 +3329,7 @@ FocusScope {
                 Text {
                     visible: icon.status !== Image.Ready
                     anchors.centerIn: parent; text: cell.entry && cell.entry.title ? cell.entry.title.charAt(0) : ""
-                    font.family: shell.fontName; font.bold: true; font.pixelSize: shell.px(40); color: shell.ink2
+                    font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.px(40); color: shell.ink2
                 }
                 Image {
                     id: icon; anchors.fill: parent; visible: false
@@ -3325,7 +3363,7 @@ FocusScope {
                         // Focused, the tile turns over as those tiles do:
                         // the focus colour, with the drawing in the ink on it.
                         property color ground: cell.chosen ? shell.theme.focus : shell.chip
-                        property color ink: cell.chosen ? shell.theme.onFocus : shell.monoIcons === "white" ? shell.theme.ink : shell.theme.ring
+                        property color ink: cell.chosen ? shell.theme.onFocus : shell.monoIcons === "white" ? shell.theme.ink : shell.chipAccent
                         readonly property var measure: shell.monoIcons !== "duo" && cell.entry ? shell.iconMono[cell.entry.id] : undefined
                         property real mode: !measure ? 0 : measure.solid ? 1 : measure.flat ? 3 : 2
                         property real a0: !measure ? 0 : measure.solid ? measure.g : measure.lo
@@ -3407,8 +3445,8 @@ FocusScope {
                     model: cell.editing && cell.sideHandles ? shell.moveHandles(shell.editIndex, shell.favCount) : []
                     Rectangle {
                         x: modelData === "‹" ? -shell.px(14) : cell.size-shell.px(14); anchors.verticalCenter: parent.verticalCenter
-                        width: shell.px(28); height: shell.px(44); radius: shell.px(14); color: shell.theme.handle; border.width: Math.max(1, 2*shell.u); border.color: shell.warning
-                        Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -2*shell.u; text: modelData; font.family: shell.fontName; font.bold: true; font.pixelSize: shell.px(30); color: shell.warning }
+                        width: shell.px(28); height: shell.px(44); radius: shell.round(14); color: shell.theme.handle; border.width: Math.max(1, 2*shell.u); border.color: shell.warning
+                        Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -2*shell.u; text: modelData; font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.px(30); color: shell.warning }
                     }
                 }
                 Loader {
@@ -3471,9 +3509,10 @@ FocusScope {
                     visible: !shell.cut
                     anchors.fill: parent; radius: glyphCell.corner
                     color: glyphCell.chosen ? shell.theme.focus : shell.chip
-                    border.width: glyphCell.chosen ? 0 : 1; border.color: shell.chipEdge
+                    border.width: shell.platinum ? shell.edgeWidth : glyphCell.chosen ? 0 : 1; border.color: shell.chipEdge
                     Behavior on color { ColorAnimation { duration: shell.dur(180) } }
                 }
+                Loader { active: shell.platinum; anchors.fill: parent; property bool lit: glyphCell.chosen; sourceComponent: relief }
                 CutBox {
                     built: shell.cut; visible: shell.cut; anchors.fill: parent
                     color: glyphCell.chosen ? shell.theme.focus : shell.chip
@@ -3539,9 +3578,10 @@ FocusScope {
                 readonly property int textCap: Math.max(shell.px(20), width - zoomed(shell.px(44)) - (shell.inputIconsVisible ? zoomed(shell.px(44)) : 0) + (k > 1 ? Math.round(width*0.06) : 0))
                 height: shell.levelRow && shell.page === "home" ? Math.round(shell.sourceBaseHeight*k)
                       : shell.inputIconOnly ? zoomed(shell.sourceTileWidth) : Math.max(zoomed(shell.px(64)), pillText.height + zoomed(shell.px(20)))
-                radius: k > 1 ? shell.tileCorner(height, false) : shell.px(18)
+                radius: k > 1 ? shell.tileCorner(height, false) : shell.round(18)
                 color: shell.cut ? "transparent" : chosen ? shell.theme.focus : shell.chip
-                border.width: chosen || shell.cut ? 0 : 1; border.color: shell.chipEdge
+                border.width: shell.platinum ? shell.edgeWidth : chosen || shell.cut ? 0 : 1; border.color: shell.chipEdge
+                Loader { active: shell.platinum; anchors.fill: parent; property bool lit: pill.chosen; sourceComponent: relief }
                 CutBox {
                     built: shell.cut; visible: shell.cut; anchors.fill: parent
                     color: pill.chosen ? shell.theme.focus : shell.chip
@@ -3601,15 +3641,15 @@ FocusScope {
                         onMarqueeChanged: if (!marquee) firstText.x = 0
                         Text {
                             id: firstTwin; visible: false; text: pillText.texts.primary
-                            font.family: shell.fontName; font.bold: true
-                            font.pixelSize: pill.zoomed(pillText.texts.secondary ? shell.pt(19) : shell.pt(21)); font.letterSpacing: -0.2*shell.u
+                            font.family: shell.fontName; font.bold: !shell.macFace
+                            font.pixelSize: pill.zoomed(pillText.texts.secondary ? shell.pt(19) : shell.pt(21)); font.letterSpacing: shell.macFace ? 0 : -0.2*shell.u
                         }
                         Text {
                             id: firstText; objectName: "inputPrimaryText"; text: pillText.texts.primary
                             width: firstBox.marquee ? firstBox.full : firstBox.width
                             horizontalAlignment: Text.AlignHCenter; elide: firstBox.marquee ? Text.ElideNone : Text.ElideRight
-                            font.family: shell.fontName; font.bold: true
-                            font.pixelSize: pill.zoomed(pillText.texts.secondary ? shell.pt(19) : shell.pt(21)); font.letterSpacing: -0.2*shell.u
+                            font.family: shell.fontName; font.bold: !shell.macFace
+                            font.pixelSize: pill.zoomed(pillText.texts.secondary ? shell.pt(19) : shell.pt(21)); font.letterSpacing: shell.macFace ? 0 : -0.2*shell.u
                             color: pill.chosen ? shell.theme.onFocus : pill.dim ? shell.theme.dim : shell.theme.label
                         }
                         SequentialAnimation {
@@ -3696,7 +3736,7 @@ FocusScope {
                 // As a pill: larger on Home with the inputs first.
                 readonly property real k: shell.page === "home" ? shell.sourceZoom : 1
                 readonly property int size: Math.round(shell.tvTileSize*k)
-                readonly property int corner: k > 1 ? shell.tileCorner(size, false) : shell.px(18)
+                readonly property int corner: k > 1 ? shell.tileCorner(size, false) : shell.round(18)
                 readonly property bool chosen: shell.selected === navIndex
                 readonly property bool editing: shell.page === "home" && shell.editSourceIndex >= 0 && shell.editSourceIndex === navIndex - shell.sourceStart
                 width: size; height: size
@@ -3713,9 +3753,10 @@ FocusScope {
                     visible: !shell.cut
                     anchors.fill: parent; radius: tvCell.corner
                     color: tvCell.chosen ? shell.theme.focus : shell.chip
-                    border.width: tvCell.chosen ? 0 : 1; border.color: shell.chipEdge
+                    border.width: shell.platinum ? shell.edgeWidth : tvCell.chosen ? 0 : 1; border.color: shell.chipEdge
                     Behavior on color { ColorAnimation { duration: shell.dur(180) } }
                 }
+                Loader { active: shell.platinum; anchors.fill: parent; property bool lit: tvCell.chosen; sourceComponent: relief }
                 CutBox {
                     built: shell.cut; visible: shell.cut; anchors.fill: parent
                     color: tvCell.chosen ? shell.theme.focus : shell.chip
@@ -3738,7 +3779,7 @@ FocusScope {
                 Text {
                     visible: shell.settings.tvIcon === "tv"
                     anchors.centerIn: parent; text: tvCell.entry ? tvCell.entry.title : ""
-                    font.family: shell.fontName; font.bold: true; font.pixelSize: Math.round(shell.pt(19)*tvCell.k)
+                    font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: Math.round(shell.pt(19)*tvCell.k)
                     color: tvCell.chosen ? shell.theme.onFocus : shell.glyphInk
                 }
                 Rectangle {
@@ -3789,9 +3830,9 @@ FocusScope {
                     readonly property int pillHeight: Math.max(shell.px(64), Math.ceil(primaryTwin.implicitHeight + (texts.secondary ? 1 + secondaryTwin.implicitHeight : 0)) + shell.px(20))
                     Text {
                         id: primaryTwin; text: parent.texts.primary
-                        font.family: shell.fontName; font.bold: true
+                        font.family: shell.fontName; font.bold: !shell.macFace
                         font.pixelSize: shell.pt(parent.texts.secondary ? 19 : 21)
-                        font.letterSpacing: -0.2*shell.u
+                        font.letterSpacing: shell.macFace ? 0 : -0.2*shell.u
                     }
                     Text {
                         id: secondaryTwin; text: parent.texts.secondary
@@ -3891,13 +3932,13 @@ FocusScope {
                     model: editControls.forShortcut || editControls.forFavourite ? ["‹", "›"] : ["‹", "▲", "›"]
                     Rectangle {
                         readonly property bool available: modelData === "▲" || (modelData === "‹" ? editControls.editAt > 0 : editControls.editAt < editControls.editCount-1)
-                        width: shell.px(32); height: shell.px(28); radius: shell.px(8)
+                        width: shell.px(32); height: shell.px(28); radius: shell.round(8)
                         color: shell.theme.handle; border.color: shell.warning
                         opacity: available ? 1 : 0
                         Text {
                             anchors.centerIn: parent; anchors.verticalCenterOffset: modelData === "▲" ? 0 : -shell.u
                             text: modelData; color: shell.warning; font.family: shell.fontName
-                            font.bold: true; font.pixelSize: shell.px(modelData === "▲" ? 16 : 26)
+                            font.bold: !shell.macFace; font.pixelSize: shell.px(modelData === "▲" ? 16 : 26)
                         }
                         MouseArea {
                             anchors.fill: parent; enabled: parent.available
@@ -3931,13 +3972,13 @@ FocusScope {
             x: Math.max(shell.margin, Math.min(shell.width-shell.margin-width, below.x-width/2))
             y: Math.min(below.y+shell.px(12), shell.height-height-shell.px(14))
             // Red, or white on black in AMOLED.
-            radius: shell.px(12); color: shell.mono ? "#000000" : "#451d27"; border.color: shell.mono ? "#ffffff" : "#ff7187"; border.width: Math.max(1, shell.u)
+            radius: shell.round(12); color: shell.mono ? "#000000" : "#451d27"; border.color: shell.mono ? "#ffffff" : "#ff7187"; border.width: Math.max(1, shell.u)
             opacity: visible ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: shell.dur(100) } }
             Rectangle {
                 anchors.left: parent.left; anchors.leftMargin: shell.px(12); anchors.verticalCenter: parent.verticalCenter
                 width: shell.px(18); height: width; radius: width/2; color: shell.mono ? "#ffffff" : "#ff8da0"
-                Text { anchors.centerIn: parent; text: "!"; color: shell.mono ? "#000000" : "#451d27"; font.family: shell.fontName; font.bold: true; font.pixelSize: shell.px(13) }
+                Text { anchors.centerIn: parent; text: "!"; color: shell.mono ? "#000000" : "#451d27"; font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.px(13) }
             }
             Text {
                 id: removeLabel; anchors.centerIn: parent; anchors.horizontalCenterOffset: shell.px(10)
@@ -3949,7 +3990,7 @@ FocusScope {
             id: iconPicker
             objectName: "inputIconPicker"
             visible: shell.page === "home" && shell.editSourceIndex >= 0 && shell.editInputIcon
-            z: 30; width: shell.px(480); height: shell.px(264); radius: shell.px(22)
+            z: 30; width: shell.px(480); height: shell.px(264); radius: shell.round(22)
             x: Math.max(shell.margin, Math.min(shell.width-shell.margin-width, shell.iconEditorCenter()-width/2))
             y: shell.railY-height-shell.px(28)
             color: shell.chip; border.color: shell.warning; border.width: Math.max(1, 2*shell.u)
@@ -3964,12 +4005,12 @@ FocusScope {
                 Repeater {
                     model: [-2, -1, 0, 1, 2]
                     Rectangle {
-                        width: shell.px(64); height: width; radius: shell.px(16)
+                        width: shell.px(64); height: width; radius: shell.round(16)
                         readonly property var choice: shell.editIconChoices[(shell.sourceIconIndex() + modelData + shell.editIconChoices.length) % shell.editIconChoices.length]
                         color: modelData === 0 ? shell.theme.focus : "transparent"
                         opacity: Math.abs(modelData) === 2 ? 0.45 : 1
                         DeviceIcon { visible: parent.choice.id !== "tv"; anchors.centerIn: parent; width: shell.px(48); height: width; iconId: parent.choice.id === "tv" ? "tv-screen" : parent.choice.id; ink: modelData === 0 ? shell.theme.onFocus : shell.ink }
-                        Text { visible: parent.choice.id === "tv"; anchors.centerIn: parent; text: "TV"; font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21); color: modelData === 0 ? shell.theme.onFocus : shell.ink }
+                        Text { visible: parent.choice.id === "tv"; anchors.centerIn: parent; text: "TV"; font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(21); color: modelData === 0 ? shell.theme.onFocus : shell.ink }
                         MouseArea { anchors.fill: parent; onClicked: { shell.noteActivity(); shell.cycleInputIcon(modelData); } }
                     }
                 }
@@ -3977,7 +4018,7 @@ FocusScope {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter; y: shell.px(132)
                 text: shell.sourceIconTitle() + "  ·  " + (shell.sourceIconIndex()+1) + " / " + shell.editIconChoices.length
-                color: shell.ink; font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21)
+                color: shell.ink; font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(21)
             }
             Text {
                 x: shell.px(22); width: parent.width-2*x; y: shell.px(170); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
@@ -3988,7 +4029,7 @@ FocusScope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom; anchors.bottomMargin: shell.px(12)
                 width: closeIconLabel.implicitWidth+shell.px(28); height: shell.px(30)
-                radius: shell.px(8); color: shell.theme.handle
+                radius: shell.round(8); color: shell.theme.handle
                 Text {
                     id: closeIconLabel; anchors.centerIn: parent
                     text: "▼  " + shell.t("hint_close_icons"); color: shell.warning
@@ -4066,9 +4107,9 @@ FocusScope {
         }
         Rectangle {
             visible: page === "apps" && appGrid.contentHeight > appGrid.height
-            x: shell.width-shell.margin+shell.px(20); y: shell.height-shell.px(336)+shell.appDrop; width: shell.px(4); height: 2*shell.appIconSize+shell.gap; radius: width/2; color: shell.theme.track
+            x: shell.width-shell.margin+shell.px(20); y: shell.height-shell.px(336)+shell.appDrop; width: shell.px(4); height: 2*shell.appIconSize+shell.gap; radius: width/2; color: shell.platinum ? shell.theme.version : shell.theme.track
             Rectangle {
-                width: parent.width; radius: width/2; color: shell.theme.focus
+                width: parent.width; radius: width/2; color: shell.platinum ? shell.theme.ring : shell.theme.focus
                 height: parent.height*appGrid.height/appGrid.contentHeight
                 y: (parent.height-height)*appGrid.contentY/Math.max(1, appGrid.contentHeight-appGrid.height)
             }
@@ -4130,10 +4171,11 @@ FocusScope {
                     scale: chosen ? (shell.pressing ? 1.02 : 1.06) : 1
                     Behavior on scale { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
                     Rectangle {
-                        visible: !shell.cut; anchors.fill: parent; radius: shell.px(18)
+                        visible: !shell.cut; anchors.fill: parent; radius: shell.round(18)
                         color: quickCell.chosen ? shell.theme.focus : shell.chip
-                        border.width: quickCell.chosen ? 0 : 1; border.color: shell.chipEdge
+                        border.width: shell.platinum ? shell.edgeWidth : quickCell.chosen ? 0 : 1; border.color: shell.chipEdge
                     }
+                    Loader { active: shell.platinum; anchors.fill: parent; property bool lit: quickCell.chosen; sourceComponent: relief }
                     CutBox {
                         built: shell.cut; visible: shell.cut; anchors.fill: parent
                         color: quickCell.chosen ? shell.theme.focus : shell.chip
@@ -4148,7 +4190,7 @@ FocusScope {
                         anchors.fill: parent; anchors.margins: edge
                         Image { id: quickImage; anchors.fill: parent; visible: false; source: quickCell.image; sourceSize.width: 2*shell.quickHeight; sourceSize.height: 2*shell.quickHeight; smooth: true; mipmap: true }
                         CutBox { id: quickCut; built: shell.cut && quickCell.image !== ""; anchors.fill: parent; visible: false; color: "#ffffff"; cut: Math.round(quickCell.height*0.24 - quickPicture.edge*0.586) }
-                        Rectangle { id: quickRound; anchors.fill: parent; visible: false; radius: shell.px(18) - quickPicture.edge }
+                        Rectangle { id: quickRound; anchors.fill: parent; visible: false; radius: shell.round(18) - quickPicture.edge }
                         OpacityMask { anchors.fill: parent; source: quickImage; maskSource: shell.cut ? quickCut : quickRound; visible: quickCell.image !== "" && quickImage.status === Image.Ready }
                     }
                     Column {
@@ -4163,7 +4205,7 @@ FocusScope {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: quickCell.two ? modelData.sub : modelData.title
-                            font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21)
+                            font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(21)
                             color: quickCell.chosen ? shell.theme.onFocus : shell.theme.label
                         }
                     }
@@ -4219,7 +4261,8 @@ FocusScope {
                 Behavior on lift { NumberAnimation { duration: shell.dur(180); easing.type: Easing.OutCubic } }
                 x: shell.margin; y: shell.px(110)
                 width: shell.width - 2*shell.margin; height: shell.height - shell.px(110) - shell.px(96)
-                radius: shell.px(30); color: shell.chip; border.width: 1; border.color: shell.chipEdge
+                radius: shell.round(30); color: shell.chip; border.width: shell.edgeWidth; border.color: shell.chipEdge
+                Loader { active: shell.platinum; anchors.fill: parent; sourceComponent: relief }
                 readonly property int pad: shell.px(40)
                 readonly property int rowHeight: shell.pt(56)
                 readonly property int headerHeight: shell.pt(44)
@@ -4227,11 +4270,27 @@ FocusScope {
                 readonly property int listTop: shell.px(30) + Math.round(shell.pt(34)*1.3) + shell.px(26)
                 readonly property int listWidth: shell.px(720)
 
-                Text {
-                    x: menu.pad; y: shell.px(30)
-                    text: shell.t("launcher_settings"); font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(34); font.letterSpacing: -0.8*shell.u; color: shell.ink
+                // Copland: the lines of a Platinum title bar, between the title and the version.
+                Column {
+                    objectName: "titleLines"
+                    visible: shell.platinum; spacing: shell.edgeWidth
+                    x: menuTitle.x + menuTitle.width + shell.px(24); width: Math.max(0, menuVersion.x - shell.px(24) - x)
+                    anchors.verticalCenter: menuTitle.verticalCenter
+                    Repeater {
+                        model: shell.platinum ? 6 : 0
+                        Column {
+                            Rectangle { width: menuVersion.x - shell.px(48) - menuTitle.x - menuTitle.width; height: shell.edgeWidth; color: shell.theme.light }
+                            Rectangle { width: menuVersion.x - shell.px(48) - menuTitle.x - menuTitle.width; height: shell.edgeWidth; color: shell.theme.dark }
+                        }
+                    }
                 }
                 Text {
+                    id: menuTitle
+                    x: menu.pad; y: shell.px(30)
+                    text: shell.t("launcher_settings"); font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(34); font.letterSpacing: shell.macFace ? 0 : -0.8*shell.u; color: shell.ink
+                }
+                Text {
+                    id: menuVersion
                     anchors.right: parent.right; anchors.rightMargin: menu.pad; y: shell.px(30) + Math.round(shell.pt(34)*1.3) - shell.pt(14) - shell.px(6)
                     text: "Cordolo " + Config.version + (Config.webos ? " · webOS " + Config.webos : "") + (Config.platform ? " · " + Config.platform : "")
                     font.family: shell.fontName; font.pixelSize: shell.pt(14); color: shell.ink3
@@ -4290,14 +4349,14 @@ FocusScope {
                                 // A group's name.
                                 Text {
                                     visible: isHeader; x: shell.px(20); anchors.bottom: parent.bottom; anchors.bottomMargin: shell.px(10)
-                                    text: isHeader ? modelData.header : ""; font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(13); font.letterSpacing: 1.2*shell.u; font.capitalization: Font.AllUppercase
+                                    text: isHeader ? modelData.header : ""; font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(13); font.letterSpacing: 1.2*shell.u; font.capitalization: Font.AllUppercase
                                     color: shell.ink3
                                 }
                                 // A setting: its name, its value at the right.
                                 Rectangle {
                                     visible: !isHeader
                                     anchors.fill: parent; anchors.topMargin: shell.px(3); anchors.bottomMargin: shell.px(3)
-                                    radius: shell.px(14)
+                                    radius: shell.round(14)
                                     // On the B4, repainting hover elsewhere can leave the open
                                     // row's background visible but its text missing until another
                                     // repaint. Composite this one row as a texture so its text
@@ -4386,7 +4445,7 @@ FocusScope {
                         id: valuesTitle
                         x: shell.px(20); y: shell.px(6); width: parent.width - shell.px(40); elide: Text.ElideRight
                         text: valuesPane.setting ? valuesPane.setting.title : ""
-                        font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(28); font.letterSpacing: -0.6*shell.u; color: shell.ink
+                        font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(28); font.letterSpacing: shell.macFace ? 0 : -0.6*shell.u; color: shell.ink
                     }
                     // An action's status, and what OK does with it.
                     Column {
@@ -4400,9 +4459,9 @@ FocusScope {
                         Row {
                             spacing: shell.px(9); visible: valuesPane.setting !== null && shell.actionVerb(valuesPane.setting.key) !== ""
                             Rectangle {
-                                width: okLabel.implicitWidth+shell.px(14); height: shell.pt(24); radius: shell.px(7); color: "transparent"; border.width: Math.max(1, 1.5*shell.u); border.color: shell.ink3
+                                width: okLabel.implicitWidth+shell.px(14); height: shell.pt(24); radius: shell.round(7); color: "transparent"; border.width: Math.max(1, 1.5*shell.u); border.color: shell.ink3
                                 anchors.verticalCenter: parent.verticalCenter
-                                Text { id: okLabel; anchors.centerIn: parent; text: "OK"; font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(12); color: shell.ink2 }
+                                Text { id: okLabel; anchors.centerIn: parent; text: "OK"; font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(12); color: shell.ink2 }
                             }
                             Text { text: valuesPane.setting ? shell.actionVerb(valuesPane.setting.key) : ""; font.family: shell.fontName; font.pixelSize: shell.pt(17); color: shell.ink2; anchors.verticalCenter: parent.verticalCenter }
                         }
@@ -4411,7 +4470,7 @@ FocusScope {
                             width: parent.width; spacing: shell.px(8)
                             visible: valuesPane.key === "update" && !!shell.updateInfo.notes
                                      && ["available", "downloading", "ready", "installing"].indexOf(shell.updateInfo.state) >= 0
-                            Text { text: shell.t("upd_notes"); font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(19); color: shell.ink }
+                            Text { text: shell.t("upd_notes"); font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(19); color: shell.ink }
                             Text {
                                 width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.StyledText
                                 text: shell.notesText(shell.updateInfo.notes); lineHeight: 1.1
@@ -4435,7 +4494,7 @@ FocusScope {
                                     // Whole pixels per module and a quiet zone of four.
                                     readonly property int modules: About.supportQr.length
                                     readonly property int cell: Math.max(2, Math.floor(shell.px(260) / (modules + 8)))
-                                    width: cell*(modules + 8); height: width; radius: shell.px(12); color: "#ffffff"
+                                    width: cell*(modules + 8); height: width; radius: shell.round(12); color: "#ffffff"
                                     Canvas {
                                         x: 4*parent.cell; y: x; width: parent.cell*parent.modules; height: width
                                         onWidthChanged: requestPaint()
@@ -4445,7 +4504,7 @@ FocusScope {
                                 }
                                 Column {
                                     anchors.verticalCenter: supportCode.verticalCenter; spacing: shell.px(8)
-                                    Text { text: shell.t("about_scan"); font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21); color: shell.ink }
+                                    Text { text: shell.t("about_scan"); font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(21); color: shell.ink }
                                     Text { text: About.support.replace(/^https:\/\//, ""); font.family: shell.fontName; font.pixelSize: shell.pt(18); color: shell.ink2 }
                                 }
                             }
@@ -4465,7 +4524,7 @@ FocusScope {
                                 // Whole pixels per module and a quiet zone of four.
                                 readonly property int modules: shell.setupInfo.qr ? shell.setupInfo.qr.length : 21
                                 readonly property int cell: Math.max(2, Math.floor(shell.px(300) / (modules + 8)))
-                                width: cell*(modules + 8); height: width; radius: shell.px(12); color: "#ffffff"
+                                width: cell*(modules + 8); height: width; radius: shell.round(12); color: "#ffffff"
                                 Canvas {
                                     x: 4*parent.cell; y: x; width: parent.cell*parent.modules; height: width
                                     property var matrix: shell.setupInfo.qr
@@ -4488,7 +4547,7 @@ FocusScope {
                             Text {
                                 width: parent.width; wrapMode: Text.WordWrap
                                 text: shell.t("place_ok_hint")
-                                font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(18); color: shell.ink
+                                font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(18); color: shell.ink
                             }
                         }
                     }
@@ -4549,7 +4608,7 @@ FocusScope {
                             anchors.horizontalCenter: parent.horizontalCenter
                             readonly property var texts: shell.inputTexts(shell.previewSource)
                             readonly property int textCap: Math.max(shell.px(20), width - shell.px(44) - (shell.inputIconsVisible ? shell.px(44) : 0))
-                            width: shell.pillWidthFor(shell.previewSource, titleTwins.rev); height: shell.inputIconOnly ? shell.sourceTileWidth : Math.max(shell.px(64), previewText.height + shell.px(20)); radius: shell.px(18)
+                            width: shell.pillWidthFor(shell.previewSource, titleTwins.rev); height: shell.inputIconOnly ? shell.sourceTileWidth : Math.max(shell.px(64), previewText.height + shell.px(20)); radius: shell.round(18)
                             color: shell.theme.focus
                             DeviceIcon {
                                 visible: shell.inputIconsVisible; iconId: shell.sourceIcon(shell.previewSource)
@@ -4563,8 +4622,8 @@ FocusScope {
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: previewPill.texts.primary; width: previewPill.textCap; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-                                    font.family: shell.fontName; font.bold: true; font.pixelSize: previewSecond.visible ? shell.pt(19) : shell.pt(21)
-                                    font.letterSpacing: -0.2*shell.u; color: shell.theme.onFocus
+                                    font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: previewSecond.visible ? shell.pt(19) : shell.pt(21)
+                                    font.letterSpacing: shell.macFace ? 0 : -0.2*shell.u; color: shell.theme.onFocus
                                 }
                                 Text { id: previewTwin; visible: false; text: previewPill.texts.secondary; font.family: shell.fontName; font.pixelSize: shell.pt(13) }
                                 Text {
@@ -4617,7 +4676,7 @@ FocusScope {
                                     readonly property bool current: shell.valueOn(modelData.id)
                                     readonly property bool lit: shell.pane === 1 && shell.valueIndex === index
                                     readonly property bool hovered: shell.valueHover === index
-                                    width: valueColumn.width; height: menu.rowHeight; radius: shell.px(14)
+                                    width: valueColumn.width; height: menu.rowHeight; radius: shell.round(14)
                                     // Only keyboard focus uses inverted colors, switched together.
                                     // Hover is an outline and tint, independent of the chosen value.
                                     color: lit ? shell.theme.focus : hovered ? shell.theme.track : "transparent"
@@ -4685,7 +4744,7 @@ FocusScope {
             id: modeCard
             anchors.centerIn: parent
             width: Math.min(parent.width - 2*shell.margin, shell.px(860)); height: modeColumn.implicitHeight + shell.px(60)
-            radius: shell.px(22); color: shell.chip; border.color: shell.warning; border.width: Math.max(1, 2*shell.u)
+            radius: shell.round(22); color: shell.chip; border.color: shell.warning; border.width: Math.max(1, 2*shell.u)
             MouseArea { anchors.fill: parent; onClicked: {} }
             Column {
                 id: modeColumn
@@ -4693,7 +4752,7 @@ FocusScope {
                 Text {
                     width: parent.width; wrapMode: Text.WordWrap
                     text: shell.modeConfirm !== "" ? shell.t("mode_popup_" + shell.modeConfirm) : shell.t("set_mode")
-                    font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(26); color: shell.ink
+                    font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(26); color: shell.ink
                 }
                 Text {
                     width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText
@@ -4708,12 +4767,14 @@ FocusScope {
                             readonly property bool yes: modelData
                             readonly property bool lit: shell.modeConfirm === "" || shell.modeConfirmYes === yes
                             objectName: shell.modeConfirm === "" ? "modeOk" : yes ? "modeYes" : "modeNo"
-                            width: shell.px(150); height: shell.px(52); radius: shell.px(12)
-                            color: lit ? shell.theme.focus : shell.theme.track
+                            width: shell.px(150); height: shell.px(52); radius: shell.round(12)
+                            color: lit ? shell.theme.focus : shell.platinum ? shell.chip : shell.theme.track
+                            border.width: shell.platinum ? shell.edgeWidth : 0; border.color: shell.chipEdge
+                            Loader { active: shell.platinum; anchors.fill: parent; property bool lit: parent.lit; sourceComponent: relief }
                             Text {
                                 anchors.centerIn: parent
                                 text: shell.modeConfirm === "" ? shell.t("mode_ok") : shell.t(parent.yes ? "mode_yes" : "mode_no")
-                                font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21)
+                                font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(21)
                                 color: parent.lit ? shell.theme.onFocus : shell.ink
                             }
                             MouseArea {
@@ -4742,7 +4803,8 @@ FocusScope {
         Rectangle {
             anchors.centerIn: parent
             width: Math.min(parent.width - 2*shell.margin, shell.px(860)); height: buttonColumn.implicitHeight + shell.px(60)
-            radius: shell.px(22); color: shell.chip; border.color: shell.theme.focus; border.width: Math.max(1, 2*shell.u)
+            radius: shell.round(22); color: shell.chip; border.color: shell.platinum ? shell.chipEdge : shell.theme.focus; border.width: Math.max(1, 2*shell.u)
+            Loader { active: shell.platinum; anchors.fill: parent; sourceComponent: relief }
             MouseArea { anchors.fill: parent; onClicked: {} }
             Column {
                 id: buttonColumn
@@ -4750,7 +4812,7 @@ FocusScope {
                 Text {
                     width: parent.width; wrapMode: Text.WordWrap
                     text: shell.t("set_button")
-                    font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(26); color: shell.ink
+                    font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(26); color: shell.ink
                 }
                 Text {
                     objectName: "buttonText"
@@ -4767,12 +4829,14 @@ FocusScope {
                             readonly property bool unpin: modelData
                             readonly property bool lit: shell.buttonStep === "done" || shell.buttonUnpin === unpin
                             objectName: shell.buttonStep === "done" ? "buttonOk" : unpin ? "buttonUnpin" : "buttonChange"
-                            width: shell.px(170); height: shell.px(52); radius: shell.px(12)
-                            color: lit ? shell.theme.focus : shell.theme.track
+                            width: shell.px(170); height: shell.px(52); radius: shell.round(12)
+                            color: lit ? shell.theme.focus : shell.platinum ? shell.chip : shell.theme.track
+                            border.width: shell.platinum ? shell.edgeWidth : 0; border.color: shell.chipEdge
+                            Loader { active: shell.platinum; anchors.fill: parent; property bool lit: parent.lit; sourceComponent: relief }
                             Text {
                                 anchors.centerIn: parent
                                 text: shell.buttonStep === "done" ? shell.t("mode_ok") : shell.t(parent.unpin ? "button_unpin" : "button_change")
-                                font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21)
+                                font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(21)
                                 color: parent.lit ? shell.theme.onFocus : shell.ink
                             }
                             MouseArea {
@@ -4805,8 +4869,9 @@ FocusScope {
         Rectangle {
             anchors.centerIn: parent
             width: Math.min(parent.width - 2*shell.margin, shell.px(760)); height: appColumn.implicitHeight + shell.px(60)
-            radius: shell.px(22); color: shell.chip
-            border.color: shell.appStep === "confirm" ? shell.warning : shell.theme.focus; border.width: Math.max(1, 2*shell.u)
+            radius: shell.round(22); color: shell.chip
+            border.color: shell.appStep === "confirm" ? shell.warning : shell.platinum ? shell.chipEdge : shell.theme.focus; border.width: Math.max(1, 2*shell.u)
+            Loader { active: shell.platinum; anchors.fill: parent; sourceComponent: relief }
             MouseArea { anchors.fill: parent; onClicked: {} }
             Column {
                 id: appColumn
@@ -4816,7 +4881,7 @@ FocusScope {
                     width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText
                     text: shell.appStep === "confirm" && shell.appTarget ? Strings.format(shell.t("app_uninstall_q"), {app: shell.appTarget.title})
                           : shell.appTarget ? shell.appTarget.title : shell.t("app_uninstall")
-                    font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(26); color: shell.ink
+                    font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(26); color: shell.ink
                 }
                 Text {
                     objectName: "appText"
@@ -4834,12 +4899,14 @@ FocusScope {
                         Rectangle {
                             readonly property bool lit: shell.appChoice === index
                             objectName: "appItem_" + modelData.id
-                            width: parent.width; height: shell.px(56); radius: shell.px(12)
-                            color: lit ? shell.theme.focus : shell.theme.track
+                            width: parent.width; height: shell.px(56); radius: shell.round(12)
+                            color: lit ? shell.theme.focus : shell.platinum ? shell.chip : shell.theme.track
+                            border.width: shell.platinum ? shell.edgeWidth : 0; border.color: shell.chipEdge
+                            Loader { active: shell.platinum; anchors.fill: parent; property bool lit: parent.lit; sourceComponent: relief }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter; x: shell.px(22)
                                 text: modelData.label
-                                font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21)
+                                font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(21)
                                 color: parent.lit ? shell.theme.onFocus : shell.ink
                             }
                             MouseArea {
@@ -4859,12 +4926,14 @@ FocusScope {
                             readonly property bool yes: modelData
                             readonly property bool lit: shell.appStep === "done" || shell.appConfirmYes === yes
                             objectName: shell.appStep === "done" ? "appOk" : yes ? "appYes" : "appNo"
-                            width: shell.px(150); height: shell.px(52); radius: shell.px(12)
-                            color: lit ? shell.theme.focus : shell.theme.track
+                            width: shell.px(150); height: shell.px(52); radius: shell.round(12)
+                            color: lit ? shell.theme.focus : shell.platinum ? shell.chip : shell.theme.track
+                            border.width: shell.platinum ? shell.edgeWidth : 0; border.color: shell.chipEdge
+                            Loader { active: shell.platinum; anchors.fill: parent; property bool lit: parent.lit; sourceComponent: relief }
                             Text {
                                 anchors.centerIn: parent
                                 text: shell.appStep === "done" ? shell.t("mode_ok") : shell.t(parent.yes ? "mode_yes" : "mode_no")
-                                font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21)
+                                font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(21)
                                 color: parent.lit ? shell.theme.onFocus : shell.ink
                             }
                             MouseArea {
@@ -4891,26 +4960,27 @@ FocusScope {
             readonly property int keyW: shell.px(78)
             readonly property int keyH: shell.px(64)
             readonly property int keyGap: shell.px(10)
-            readonly property int corner: shell.cut ? 0 : shell.px(12)
+            readonly property int corner: shell.cut ? 0 : shell.round(12)
             anchors.centerIn: parent
             width: 10*keyW + 9*keyGap + shell.px(68); height: placeColumn.implicitHeight + shell.px(60)
-            radius: shell.cut ? 0 : shell.px(22); color: shell.chip; border.color: shell.theme.ring; border.width: Math.max(1, 2*shell.u)
+            radius: shell.cut ? 0 : shell.round(22); color: shell.chip; border.color: shell.platinum ? shell.chipEdge : shell.theme.ring; border.width: Math.max(1, 2*shell.u)
+            Loader { active: shell.platinum; anchors.fill: parent; sourceComponent: relief }
             MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: {} }
             Column {
                 id: placeColumn
                 x: shell.px(34); y: shell.px(30); width: parent.width - 2*x; spacing: shell.px(18)
                 Text {
                     text: shell.cut ? shell.t("set_place").toUpperCase() : shell.t("set_place")
-                    font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(26); font.letterSpacing: shell.cut ? 2*shell.u : 0; color: shell.ink
+                    font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(26); font.letterSpacing: shell.cut ? 2*shell.u : 0; color: shell.ink
                 }
                 Rectangle {
                     width: parent.width; height: shell.px(64); radius: placeCard.corner
-                    color: shell.theme.track; border.width: 1; border.color: shell.chipEdge
+                    color: shell.platinum ? shell.theme.field : shell.theme.track; border.width: shell.edgeWidth; border.color: shell.chipEdge
                     Text {
                         objectName: "placeQueryText"
                         x: shell.px(20); anchors.verticalCenter: parent.verticalCenter; width: parent.width - 2*x; elide: Text.ElideLeft
                         text: shell.placeQuery === "" ? shell.t("place_type") : shell.placeQuery + "_"
-                        font.family: shell.fontName; font.bold: shell.placeQuery !== ""; font.pixelSize: shell.pt(24); font.letterSpacing: shell.placeQuery !== "" ? 1.5*shell.u : 0
+                        font.family: shell.fontName; font.bold: !shell.macFace && shell.placeQuery !== ""; font.pixelSize: shell.pt(24); font.letterSpacing: shell.placeQuery !== "" ? 1.5*shell.u : 0
                         color: shell.placeQuery === "" ? shell.ink3 : shell.ink
                     }
                 }
@@ -4923,11 +4993,13 @@ FocusScope {
                             readonly property bool lit: shell.placeResultIndex < 0 && shell.placeKeyIndex === index
                             objectName: "placeKey" + index
                             width: placeCard.keyW; height: placeCard.keyH; radius: placeCard.corner
-                            color: lit ? shell.theme.focus : shell.theme.track
+                            color: lit ? shell.theme.focus : shell.platinum ? shell.chip : shell.theme.track
+                            border.width: shell.platinum ? shell.edgeWidth : 0; border.color: shell.chipEdge
+                            Loader { active: shell.platinum; anchors.fill: parent; property bool lit: parent.lit; sourceComponent: relief }
                             Text {
                                 visible: parent.k !== "space"
                                 anchors.centerIn: parent; text: parent.k === "back" ? "\u2190" : parent.k
-                                font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(24); color: parent.lit ? shell.theme.onFocus : shell.ink
+                                font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(24); color: parent.lit ? shell.theme.onFocus : shell.ink
                             }
                             Rectangle {
                                 visible: parent.k === "space"; anchors.centerIn: parent; anchors.verticalCenterOffset: shell.px(8)
@@ -4949,10 +5021,12 @@ FocusScope {
                             readonly property bool lit: shell.placeResultIndex < 0 && shell.placeKeyIndex === 30 + index
                             objectName: "placeAction" + index
                             width: Math.floor((placeColumn.width - 2*placeCard.keyGap)/3); height: placeCard.keyH; radius: placeCard.corner
-                            color: lit ? shell.theme.focus : shell.theme.track
+                            color: lit ? shell.theme.focus : shell.platinum ? shell.chip : shell.theme.track
+                            border.width: shell.platinum ? shell.edgeWidth : 0; border.color: shell.chipEdge
+                            Loader { active: shell.platinum; anchors.fill: parent; property bool lit: parent.lit; sourceComponent: relief }
                             Text {
                                 anchors.centerIn: parent; width: parent.width - shell.px(20); horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-                                text: shell.t(modelData); font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21); color: parent.lit ? shell.theme.onFocus : shell.ink
+                                text: shell.t(modelData); font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(21); color: parent.lit ? shell.theme.onFocus : shell.ink
                             }
                             MouseArea {
                                 anchors.fill: parent; hoverEnabled: true
@@ -4980,7 +5054,7 @@ FocusScope {
                             color: lit ? shell.theme.focus : "transparent"
                             Row {
                                 x: shell.px(20); anchors.verticalCenter: parent.verticalCenter; spacing: shell.px(14)
-                                Text { text: modelData.name; font.family: shell.fontName; font.bold: true; font.pixelSize: shell.pt(21); color: parent.parent.lit ? shell.theme.onFocus : shell.ink }
+                                Text { text: modelData.name; font.family: shell.fontName; font.bold: !shell.macFace; font.pixelSize: shell.pt(21); color: parent.parent.lit ? shell.theme.onFocus : shell.ink }
                                 Text { text: modelData.detail; font.family: shell.fontName; font.pixelSize: shell.pt(19); color: parent.parent.lit ? shell.theme.onFocus2 : shell.ink2; anchors.baseline: parent.children[0].baseline }
                             }
                             MouseArea {
@@ -5019,7 +5093,7 @@ FocusScope {
             active: shell.saverOn
             source: active ? "Saver.qml" : ""
             onLoaded: {
-                var own = {cut_volt: "#7C8798", cut_ice: "#3F63D8", cut_flare: "#A98F7C"}[shell.settings.theme], a = Qt.darker(shell.theme.focus, 1);
+                var own = {cut_volt: "#7C8798", cut_ice: "#3F63D8", cut_flare: "#A98F7C", copland: "#CCCCFF", copland_dark: "#CCCCFF"}[shell.settings.theme], a = Qt.darker(shell.theme.focus, 1);
                 // The theme's accent, bright enough to be seen as a line on black.
                 item.accent = Qt.hsva(Math.max(0, a.hsvHue), a.hsvSaturation, Math.max(0.9, a.hsvValue), 1);
                 item.second = own || "#7C8798";

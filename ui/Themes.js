@@ -20,6 +20,11 @@ var themes = [
     {id: "cut_volt", accent: "#FFD600", base: "#0B0B0C", shape: "cut"},
     {id: "cut_ice", accent: "#63E6FF", base: "#0A1E46", shape: "cut"},
     {id: "cut_flare", accent: "#FF4E12", base: "#F3F1E8", shape: "cut"},
+    // Copland Linux: Platinum faces with a black outline and a relief of light
+    // and shade (shape "platinum"), in the grey and the Lavender of its toolkit.
+    // Its colours are spelled out below, as AMOLED's are.
+    {id: "copland", shape: "platinum"},
+    {id: "copland_dark", shape: "platinum", dark: true},
     // Pure black and white for OLED screens: black shade, tiles and menu,
     // white text, focus and warnings (mono). Full dark: no coloured glow, app
     // icons in greys, the remote's colour keys as white badges. The others
@@ -128,6 +133,81 @@ var amoled = {
     warning: "#ffffff"
 };
 
+// Copland: the light grey face #DDDDDD, and Lavender in its five steps
+// (000088, 333399, 6666CC, 9999FF, CCCCFF). The shade under the row is dark
+// as in every theme; the bar with the clock is light, as a menu bar is, so
+// what is written on it has colours of its own (bar...).
+var copland = {
+    shape: "platinum",
+    scrim: "#121216",
+    surface: "#dddddd",
+    surfaceEdge: "#000000",
+    divider: "#999999",
+    chip: "#dddddd",
+    chipEdge: "#000000",
+    tile: "#cccccc",
+    gap: "#121216",
+    handle: "#e6121216",
+    focus: "#333399",
+    ring: "#9999ff",
+    onFocus: "#ffffff",
+    onFocus2: "#ccccff",
+    heading: "#ffffff",
+    headingShadow: "#59000000",
+    text: "#dddddd",
+    hint: "#aaaaaa",
+    keyLabel: "#eeeeee",
+    ink: "#000000",
+    ink2: "#222222",
+    ink3: "#555555",
+    label: "#111111",
+    dim: "#777777",
+    dim2: "#888888",
+    keyEdge: "#888888",
+    track: "#26000000",
+    version: "#666666",
+    neutral: "#6666cc",
+    warning: "#cc6633",
+    // Only in this theme: the text on the light bar, the accent as a drawing
+    // on a light face, and the relief of a face, plain and focused.
+    barHeading: "#000000",
+    barText: "#222222",
+    barHint: "#555555",
+    chipAccent: "#333399",
+    field: "#ffffff",
+    light: "#ffffff",
+    dark: "#999999",
+    focusLight: "#6666cc",
+    focusDark: "#000088"
+};
+
+// Copland Dark: what differs, from Copland's own dark look (face 3C, relief
+// 68 and 20, ink F0, field 1A; the selection is Lavender's dark one).
+var coplandDark = {
+    surface: "#3c3c3c",
+    divider: "#686868",
+    chip: "#3c3c3c",
+    tile: "#2c2c2c",
+    focus: "#5d5dc3",
+    ink: "#f0f0f0",
+    ink2: "#dcdcdc",
+    ink3: "#b4b4b4",
+    label: "#ececec",
+    dim: "#9a9a9a",
+    dim2: "#808080",
+    track: "#33ffffff",
+    warning: "#ff9966",
+    barHeading: "#f0f0f0",
+    barText: "#dcdcdc",
+    barHint: "#b4b4b4",
+    chipAccent: "#9999ff",
+    field: "#1a1a1a",
+    light: "#686868",
+    dark: "#202020",
+    focusLight: "#9999ff",
+    focusDark: "#333399"
+};
+
 // Whether a theme draws the coloured glow behind the row at all (AMOLED
 // only in its last variant); "Shade behind Homebar" off turns it off too.
 function hasGlow(id) {
@@ -147,6 +227,11 @@ function palette(id) {
         // With the glow back, anything but an app glows in the default grey.
         if (p.glow) p.neutral = original.neutral;
         return p;
+    }
+    if (t.shape === "platinum") {
+        var c = {}, n;
+        for (n in copland) c[n] = t.dark && coplandDark[n] !== undefined ? coplandDark[n] : copland[n];
+        return c;
     }
     if (!t.accent) return original;
     var A = t.accent, B = t.base;

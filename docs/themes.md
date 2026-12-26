@@ -17,6 +17,19 @@ frames are white too. (Meadow,
 Sky and Violet were taken out in 0.14.0; a TV that had one of them saved
 falls back to Default.)
 
+**Copland** is the look of Copland Linux: light grey Platinum faces with a
+black outline and a relief of light and shade, Lavender for the focus, a light
+bar at the top and a title bar's lines in the settings. Its colours are
+spelled out in `ui/Themes.js` rather than made from two. **Copland Dark** is
+the same with dark faces.
+
+Its face is Charcoal, which is Apple's and does not come with Cordolo: without
+it both themes use Inter. If you have the font, put it on the TV as
+`/var/lib/webosbrew/rawin-launcher-fonts/Charcoal.ttf` and restart the panel;
+updates leave it there.
+
+<img src="themes/copland.png" width="100%" alt="Copland theme: light grey tiles with a relief, focused HDMI 2 pill in Lavender">
+
 ## What the two colours do
 
 Every theme other than Default is an **accent** and a **base**:
