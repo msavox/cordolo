@@ -5,7 +5,7 @@ under the MIT license in LICENSE.txt. manifest.json records the pinned revision,
 original SVG URLs and SHA-256 hashes. Brand names and marks identify devices;
 no affiliation or endorsement is implied.
 
-SVG originals are unchanged. PNGs are transparent, aspect-preserving 128px
+SVG originals are unchanged. PNGs are white in 16 steps of alpha, aspect-preserving 128px
 renders trimmed to their actual alpha bounds. A modest optical correction uses
 long edges of 104px (dense symbols), 112px (elongated symbols), or 120px (thin
 wordmarks), centred in a 128px canvas. Proportions are always preserved. At runtime

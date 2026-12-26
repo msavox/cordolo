@@ -19,6 +19,7 @@ Needs only Python 3.
 import argparse
 import io
 import json
+import re
 import tarfile
 import time
 from pathlib import Path
@@ -61,6 +62,47 @@ def ar(members):
     return out
 
 
+def slim(files):
+    """The panel's and the helper's code without comment lines and indentation,
+    which are half of Launcher.qml: a TV reads neither. Lines stay lines, so
+    nothing else changes; the sources are in the repository."""
+    out = []
+    for entry in files:
+        name, data = entry[0], entry[1]
+        if name.endswith("Strings.js"):
+            data = lean_strings(data)
+        if name.endswith((".qml", ".js")) and not name.endswith("Config.js"):
+            lines = (line.strip() for line in data.decode().split("\n"))
+            text = "\n".join(line for line in lines if line and not line.startswith("//")) + "\n"
+            if "`" in text or "/*" in text:
+                raise SystemExit(name + ": a template string or block comment, which slim() cannot tell from code")
+            data = text.encode()
+        out.append((name, data) + tuple(entry[2:]))
+    return out
+
+
+def lean_strings(data):
+    """Strings.js without the texts its get() finds elsewhere anyway: those equal
+    to the English ones, and the Brazilian ones equal to the Portuguese."""
+    text = data.decode()
+    entry = re.compile(r'(?<!\w)([A-Za-z]\w*): ("(?:[^"\\]|\\.)*"),?[ ]*')
+    start = text.index("var table = {")
+    end = text.index("\n};", start)
+    parts = re.split(r"(?m)^(    \w+: \{)$", text[start:end])
+    tables = {parts[i].strip()[:-3]: dict(entry.findall(parts[i + 1])) for i in range(1, len(parts), 2)}
+    for i in range(1, len(parts), 2):
+        lang = parts[i].strip()[:-3]
+        if lang == "en":
+            continue
+
+        def keep(m):
+            key, value = m.groups()
+            behind = tables["pt"] if lang == "pt_br" and key in tables["pt"] else tables["en"]
+            return "" if behind.get(key) == value else m.group(0)
+        parts[i + 1] = entry.sub(keep, parts[i + 1])
+    return (text[:start] + "".join(parts) + text[end:]).encode()
+
+
 def replace_once(text, old, new):
     if text.count(old) != 1:
         raise SystemExit("ui/Launcher.qml changed; cannot find exactly one: " + old.splitlines()[0][:80])
@@ -94,7 +136,9 @@ def panel_qml():
 
 
 def input_icon_files():
-    return sorted((ROOT / "ui/input-icons").iterdir())
+    """What the panel draws, and the licences. The SVG originals and the
+    manifest are what tools/prepare-input-icons.py works from, not read on a TV."""
+    return sorted(p for p in (ROOT / "ui/input-icons").iterdir() if p.suffix in (".png", ".txt", ".md"))
 
 
 def shared_files():
@@ -143,7 +187,7 @@ def webos10_ipk(spec, version):
                "Maintainer: msavox\nDescription: Cordolo, a home screen bar for webOS 10 (a fork of Homebar)\n"
                % (APP, package_version)).encode()
     return ar([("debian-binary", b"2.0\n"), ("control.tar.gz", tgz([("control", control)])),
-               ("data.tar.gz", tgz(files))])
+               ("data.tar.gz", tgz(slim(files)))])
 
 
 def release_files(spec, version):
@@ -166,6 +210,7 @@ def release_files(spec, version):
     files += [("ui/" + name, (ROOT / "ui" / name).read_bytes()) for name in ("DeviceIcons.js", "DeviceIcon.qml", "CutBox.qml", "Saver.qml", "RaceSound.qml", "Race.js", "RaceMenu.qml", "RaceSay.qml", "RaceRoad.qml", "RaceTable.qml")]
     files += [("ui/input-icons/" + p.name, p.read_bytes()) for p in input_icon_files()]
     files += [("ui/fonts/" + p.name, p.read_bytes()) for p in sorted((ROOT / "ui/fonts").iterdir())]
+    files = slim(files)
     for name in ("install.sh", "uninstall.sh", "apply.sh"):
         files.append(("webos4/" + name, (ROOT / "webos4" / name).read_bytes(), exe))
     files.append(("webos4/patch-home.js", (ROOT / "webos4/patch-home.js").read_bytes()))

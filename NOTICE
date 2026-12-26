@@ -12,4 +12,5 @@ and permission notice are kept in LICENSE-MIT. The changes and additions made
 in Cordolo are under the GNU Affero General Public License, version 3.
 
 Fonts in ui/fonts (Inter, Michroma, Chakra Petch) are under the SIL Open Font
-License 1.1; their licence texts are next to them.
+License 1.1; their licence texts are next to them. They are cut down to the
+characters the panel can need (tools/prepare-fonts.py).

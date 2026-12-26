@@ -154,7 +154,9 @@ None of this replaces trying a method on a real TV.
 Copy the `en` table in `ui/Strings.js`, translate it and add the code to
 `languages` and `names` (a regional variant such as `pt_br` also needs a case
 in `supported()` and a fallback in `get()`). The Inter font covers Latin, Greek and Cyrillic
-scripts; others would need a font with their glyphs. Corrections to the
+scripts; others would need a font with their glyphs. The fonts in `ui/fonts` are cut down to
+the characters the panel can need: after adding a script, run
+`tools/prepare-fonts.py` on the full ones. Corrections to the
 translations are welcome.
 
 ## Adding a theme
